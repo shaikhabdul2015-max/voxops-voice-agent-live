@@ -135,3 +135,5 @@ export default defineAgent({
 });
 
 cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url) }));
+
+if (process.env.PORT) srv.listen(process.env.PORT);
