@@ -1,0 +1,26 @@
+{
+  "name": "voxops-voice-agent",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node agent.js start"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@livekit/agents": "^1.12.1",
+    "@livekit/agents-plugin-cartesia": "^1.12.1",
+    "@livekit/agents-plugin-deepgram": "^1.12.1",
+    "@livekit/agents-plugin-openai": "^1.12.1",
+    "@livekit/agents-plugin-silero": "^1.12.1",
+    "dotenv": "^18.0.10",
+    "livekit-server-sdk": "^2.21.0",
+    "msedge-tts": "^2.1.1"
+  }
+}
