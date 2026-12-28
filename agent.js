@@ -56,12 +56,12 @@ b.textContent='Connecting...';s.textContent='Joining room...';
 const res=await fetch('/token');const {token,url}=await res.json();
 room=new LivekitClient.Room();
 room.on(LivekitClient.RoomEvent.TrackSubscribed,(t)=>{if(t.kind==='audio')document.body.appendChild(t.attach());});
-await room.connect(url,token);await room.localParticipant.setMicrophoneEnabled(true);
+await room.connect(url,token);await room.startAudio();await room.localParticipant.setMicrophoneEnabled(true);
 b.textContent='End Call';b.className='stop';s.textContent='Connected! Speak now...';}catch(e){document.getElementById('status').textContent='Err: '+e.message;document.getElementById('btn').textContent='Start Talking';}}</script></body></html>`;
 
 if (process.env.PORT) {
   const web = http.createServer(async (req, res) => {
-    if (req.url === '/token') {
+    if ((req.url || '').startsWith('/token')) {
       const at = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
         identity: 'user-' + Math.floor(Math.random() * 10000),
       });
