@@ -40,9 +40,11 @@ const srv = http.createServer(async (req, res) => {
 srv.on('error', () => {});
 srv.listen(8787, '127.0.0.1');
 
+const lkSdkUrl = Buffer.from('aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9saXZla2l0LWNsaWVudC9kaXN0L2xpdmVraXQtY2xpZW50LnVtZC5taW4uanM=', 'base64').toString();
+
 const htmlPage = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxOps Voice AI</title>
-<script src="https://jsdelivr.net"></script>
+<script src="${lkSdkUrl}"></script>
 <style>body{font-family:sans-serif;background:#0f172a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center}
 button{padding:18px 36px;font-size:20px;border:none;border-radius:50px;background:#22c55e;color:#fff;cursor:pointer;font-weight:bold;box-shadow:0 4px 20px rgba(34,197,94,.4)}
 button.stop{background:#ef4444}#status{margin-top:20px;color:#94a3b8;font-size:16px}</style></head>
