@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import { ServerOptions, cli, defineAgent, voice } from '@livekit/agents';
 import * as openai from '@livekit/agents-plugin-openai';
-import * as silero from '@livekit/agents-plugin-silero';
 import { AccessToken } from 'livekit-server-sdk';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -92,11 +91,9 @@ export default defineAgent({
   entry: async (ctx) => {
     await ctx.connect();
     const activeModel = await getActiveModel();
-    const vad = await silero.VAD.load();
-    const agent = new voice.Agent({ instructions: 'You are VoxOps, a smart bilingual voice assistant.' });
+        const agent = new voice.Agent({ instructions: 'You are VoxOps, a smart bilingual voice assistant.' });
     const session = new voice.AgentSession({
-      vad,
-      stt: openai.STT.withGroq({ apiKey: process.env.GROQ_API_KEY, model: 'whisper-large-v3' }),
+            stt: openai.STT.withGroq({ apiKey: process.env.GROQ_API_KEY, model: 'whisper-large-v3' }),
       tts: new openai.TTS({ baseURL: ['http:/', '127.0.0.1:8787'].join('/'), apiKey: 'local', model: 'canopylabs/orpheus-v1-english', voice: 'troy' }),
     });
     let busy = false;
