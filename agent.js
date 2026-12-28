@@ -52,12 +52,12 @@ button.stop{background:#ef4444}#status{margin-top:20px;color:#94a3b8;font-size:1
 <button id="btn" onclick="toggle()">Start Talking</button><div id="status">Ready</div>
 <script>let room;async function toggle(){try{const b=document.getElementById('btn'),s=document.getElementById('status');
 if(room){await room.disconnect();room=null;b.textContent='Start Talking';b.className='';s.textContent='Disconnected';return;}
-b.textContent='Connecting...';s.textContent='Joining room...';
+b.disabled=true;b.textContent='Connecting...';s.textContent='Joining room...';
 const res=await fetch('/token');const {token,url}=await res.json();
 room=new LivekitClient.Room();
-room.on(LivekitClient.RoomEvent.TrackSubscribed,(t)=>{if(t.kind==='audio')document.body.appendChild(t.attach());});
+room.on(LivekitClient.RoomEvent.ParticipantConnected,()=>{s.textContent="AI Joined! Speak now...";});room.on(LivekitClient.RoomEvent.TrackSubscribed,(t)=>{if(t.kind==='audio'){const a=t.attach();a.autoplay=true;document.body.appendChild(a);s.textContent="AI Speaking...";}});
 await room.connect(url,token);await room.startAudio();await room.localParticipant.setMicrophoneEnabled(true);
-b.textContent='End Call';b.className='stop';s.textContent='Connected! Speak now...';}catch(e){document.getElementById('status').textContent='Err: '+e.message;document.getElementById('btn').textContent='Start Talking';}}</script></body></html>`;
+b.disabled=false;b.textContent='End Call';b.className='stop';s.textContent='Connected! Speak now...';}catch(e){document.getElementById('status').textContent='Err: '+e.message;const btn=document.getElementById('btn');btn.disabled=false;btn.textContent='Start Talking';}}</script></body></html>`;
 
 if (process.env.PORT) {
   const web = http.createServer(async (req, res) => {
