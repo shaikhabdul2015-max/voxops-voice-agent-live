@@ -39,4 +39,4 @@ app.get('/', (req, res) => {
   }
   </script></body></html>`);
 });
-app.listen(8080, () => console.log('WEB_UI_READY_8080'));
+app.listen(process.env.PORT || 8080, () => console.log('WEB_UI_READY_8080'));
