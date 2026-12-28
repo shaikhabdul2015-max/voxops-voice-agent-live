@@ -40,7 +40,7 @@ const srv = http.createServer(async (req, res) => {
 srv.on('error', () => {});
 srv.listen(8787, '127.0.0.1');
 
-const lkSdkUrl = Buffer.from('aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9saXZla2l0LWNsaWVudC9kaXN0L2xpdmVraXQtY2xpZW50LnVtZC5taW4uanM=', 'base64').toString();
+const lkSdkUrl = "https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js";
 
 const htmlPage = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VoxOps Voice AI</title>
@@ -50,14 +50,14 @@ button{padding:18px 36px;font-size:20px;border:none;border-radius:50px;backgroun
 button.stop{background:#ef4444}#status{margin-top:20px;color:#94a3b8;font-size:16px}</style></head>
 <body><h1>VoxOps Voice AI</h1><p>Hindi & English Live Assistant</p>
 <button id="btn" onclick="toggle()">Start Talking</button><div id="status">Ready</div>
-<script>let room;async function toggle(){const b=document.getElementById('btn'),s=document.getElementById('status');
+<script>let room;async function toggle(){try{const b=document.getElementById('btn'),s=document.getElementById('status');
 if(room){await room.disconnect();room=null;b.textContent='Start Talking';b.className='';s.textContent='Disconnected';return;}
 b.textContent='Connecting...';s.textContent='Joining room...';
 const res=await fetch('/token');const {token,url}=await res.json();
 room=new LivekitClient.Room();
 room.on(LivekitClient.RoomEvent.TrackSubscribed,(t)=>{if(t.kind==='audio')document.body.appendChild(t.attach());});
 await room.connect(url,token);await room.localParticipant.setMicrophoneEnabled(true);
-b.textContent='End Call';b.className='stop';s.textContent='Connected! Speak now...';}</script></body></html>`;
+b.textContent='End Call';b.className='stop';s.textContent='Connected! Speak now...';}catch(e){document.getElementById('status').textContent='Err: '+e.message;document.getElementById('btn').textContent='Start Talking';}}</script></body></html>`;
 
 if (process.env.PORT) {
   const web = http.createServer(async (req, res) => {
@@ -68,7 +68,7 @@ if (process.env.PORT) {
       at.addGrant({ roomJoin: true, room: 'voxops-' + Date.now() });
       const token = await at.toJwt();
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ token, url: process.env.LIVEKIT_URL }));
+      res.end(JSON.stringify({ token, url: (process.env.LIVEKIT_URL || "").trim().replace(/^http/, "ws") }));
       return;
     }
     res.writeHead(200, { 'Content-Type': 'text/html' });
