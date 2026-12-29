@@ -2,7 +2,7 @@
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v20</span></h2>
+  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v21</span></h2>
   <div style="margin-bottom:18px">
     <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">Hindi (Swara)</button>
     <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">English (Neerja)</button>
@@ -102,7 +102,7 @@
         ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
         st.innerText = 'Generating...';
 
-        const isLong = /10|minute|ten|story|detailed|long/i.test(finalTxt) || finalTxt.includes('\u092e\u093f\u0928\u091f') || finalTxt.includes('\u0915\u0939\u093e\u0928\u0940') || finalTxt.includes('\u0935\u093f\u0938\u094d\u0924\u0943\u0924');
+        const isLong = /10|minute|ten|detailed|long/i.test(finalTxt) || finalTxt.includes("\u092e\u093f\u0928\u091f") || finalTxt.includes("\u0932\u0902\u092c\u0940") || finalTxt.includes("\u0935\u093f\u0938\u094d\u0924\u0943\u0924");
         const totalChapters = isLong ? 5 : 1;
         let chapterContext = '';
 
@@ -188,9 +188,11 @@
 
             const sentences = partReply.match(/[^\u0964.!?]+[\u0964.!?]*/g) || [partReply];
             const chunks = [];
-            for (let i = 0; i < sentences.length; i += 8) {
-              const c = sentences.slice(i, i + 5).join(' ').trim();
+            for (let i = 0; i < sentences.length; ) {
+              const step = (chIdx === 1 && i === 0) ? 2 : 8;
+              const c = sentences.slice(i, i + step).join(" ").trim();
               if (c) chunks.push(c);
+              i += step;
             }
 
             for (let i = 0; i < chunks.length; i++) {
