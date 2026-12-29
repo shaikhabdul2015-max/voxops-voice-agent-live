@@ -7,56 +7,53 @@ import path from 'path';
 const app = express();
 app.use(express.json());
 
-let cachedModel = null;
-
-async function getBestModel(key) {
-  if (cachedModel) return cachedModel;
-  try {
-    const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
-    const mData = await mRes.json();
-    const list = mData.data || [];
-    // Pick top-tier large models that speak natural, accurate Hindi & English
-    const preferred = list.find(m => /llama-3\.3-70b-versatile/i.test(m.id))
-      || list.find(m => /gpt-oss-120b/i.test(m.id))
-      || list.find(m => /llama-3\.1-70b|qwen-qwq|gemma2-9b/i.test(m.id))
-      || list.find(m => /70b|120b/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id));
-    if (preferred) cachedModel = preferred.id;
-  } catch (_) {}
-  return cachedModel || 'llama-3.3-70b-versatile';
-}
-
 app.post('/ask', async (req, res) => {
   try {
     const { text, lang = 'hi', history = [] } = req.body;
-    const key = process.env.GROQ_API_KEY;
-    if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing' });
+    const gemKey = process.env.GEMINI_API_KEY;
+    const groqKey = process.env.GROQ_API_KEY;
 
-    const model = await getBestModel(key);
     const sysPrompt = lang === 'en'
-      ? 'You are VoxOps, a warm and intelligent human-like voice assistant. Speak ONLY in clear, natural English. Give concise answers for normal questions, and if asked for a joke or story, always tell the complete story or joke with its full ending/punchline in 4 to 6 smooth sentences. Do not use emojis or special symbols.'
-      : 'तुम वॉक्सऑप्स हो, एक समझदार और विनम्र हिंदी सहायक। हमेशा स्वाभाविक, शुद्ध और सरल बोलचाल की हिंदी (देवनागरी लिपि) में ही जवाब दो। सामान्य सवालों के स्पष्ट और छोटे जवाब दो। यदि कोई कहानी या चुटकुला पूछे, तो हमेशा पूरी कहानी (अंत के संदेश सहित) या पूरा मज़ेदार चुटकुला (पंचलाइन सहित) 4 से 6 वाक्यों में पूरा सुनाओ। कोई इमोजी या विशेष चिह्न मत लगाओ।';
+      ? 'You are VoxOps, a warm human voice assistant. Reply ONLY in clear, natural English. Give concise 2-sentence answers for normal questions, and if asked for a story or joke, tell the complete short story or joke with its full ending in 4 to 5 sentences. No emojis.'
+      : 'तुम वॉक्सऑप्स हो, एक विनम्र और समझदार हिंदी सहायक। हमेशा स्वाभाविक, शुद्ध और सरल बोलचाल की हिंदी (देवनागरी लिपि) में ही जवाब दो। सामान्य सवालों के छोटे जवाब दो। यदि कोई कहानी या चुटकुला पूछे, तो हमेशा पूरी कहानी या पूरा मज़ेदार चुटकुला अंत सहित 4 से 5 वाक्यों में पूरा सुनाओ। कोई इमोजी मत लगाओ।';
 
-    const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        temperature: 0.6,
-        max_tokens: 1000,
-        messages: [
-          { role: 'system', content: sysPrompt },
-          ...history.slice(-4),
-          { role: 'user', content: text }
-        ]
-      })
-    });
-    const d1 = await r1.json();
-    if (d1.error) cachedModel = null;
-    const msg = d1.choices?.[0]?.message;
-    const raw = msg?.content || msg?.reasoning || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।');
-    const reply = raw.replace(/[*#_~]/g, '').trim();
+    let reply = '';
 
-    // Synthesize ONE single continuous MP3 so there is zero gap or stuttering
+    if (gemKey) {
+      const contents = [
+        ...history.slice(-4).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        { role: 'user', parts: [{ text }] }
+      ];
+      const gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + gemKey, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          contents,
+          generationConfig: { maxOutputTokens: 500, temperature: 0.7 }
+        })
+      });
+      const gd = await gr.json();
+      reply = gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || '';
+    }
+
+    if (!reply && groqKey) {
+      const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + groqKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          max_tokens: 500,
+          messages: [{ role: 'system', content: sysPrompt }, ...history.slice(-4), { role: 'user', content: text }]
+        })
+      });
+      const d1 = await r1.json();
+      reply = d1.choices?.[0]?.message?.content || d1.error?.message || '';
+    }
+
+    if (!reply) reply = lang === 'en' ? 'Please add GEMINI_API_KEY on Render.' : 'कृपया Render पर GEMINI_API_KEY जोड़ें।';
+    reply = reply.replace(/[*#_~]/g, '').trim();
+
     let audio = null;
     try {
       const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
@@ -89,50 +86,31 @@ app.get('/', (req, res) => {
       let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const rec = SR ? new SR() : null;
-      if (rec) {
-        rec.lang = 'hi-IN';
-        rec.interimResults = true;
-        rec.continuous = false;
-      }
+      if (rec) { rec.lang = 'hi-IN'; rec.interimResults = true; rec.continuous = false; }
 
       function stopAllAudio() {
         turnId++;
-        if (currentAudio) {
-          try { currentAudio.pause(); currentAudio.src = ''; } catch(_) {}
-          currentAudio = null;
-        }
+        if (currentAudio) { try { currentAudio.pause(); currentAudio.src = ''; } catch(_) {} currentAudio = null; }
         speechSynthesis.cancel();
       }
 
       window.setLang = (l) => {
-        stopAllAudio();
-        speaking = false;
-        hist = [];
-        curLang = l;
+        stopAllAudio(); speaking = false; hist = []; curLang = l;
         document.getElementById('lHi').style.background = l === 'hi' ? '#38bdf8' : '#1e293b';
         document.getElementById('lHi').style.color = l === 'hi' ? '#000' : '#fff';
         document.getElementById('lEn').style.background = l === 'en' ? '#38bdf8' : '#1e293b';
         document.getElementById('lEn').style.color = l === 'en' ? '#000' : '#fff';
-        if (rec) {
-          rec.lang = l === 'en' ? 'en-IN' : 'hi-IN';
-          try { rec.abort(); } catch(_){}
-          if (on) setTimeout(startMic, 200);
-        }
+        if (rec) { rec.lang = l === 'en' ? 'en-IN' : 'hi-IN'; try { rec.abort(); } catch(_){} if (on) setTimeout(startMic, 200); }
       };
 
       function startMic() {
         if (!on || speaking || !rec) return;
-        try {
-          rec.lang = curLang === 'en' ? 'en-IN' : 'hi-IN';
-          rec.start();
-          st.innerText = curLang === 'en' ? '🎤 Listening (English)...' : '🎤 सुन रहा हूँ (Hindi)...';
-        } catch (_) {}
+        try { rec.lang = curLang === 'en' ? 'en-IN' : 'hi-IN'; rec.start(); st.innerText = curLang === 'en' ? '🎤 Listening (English)...' : '🎤 सुन रहा हूँ (Hindi)...'; } catch (_) {}
       }
 
       function finishSpeaking(myTurn) {
         if (myTurn !== turnId) return;
-        speaking = false;
-        live.innerText = '';
+        speaking = false; live.innerText = '';
         if (on) setTimeout(startMic, 250);
       }
 
@@ -141,15 +119,8 @@ app.get('/', (req, res) => {
         on = !on;
         btn.innerText = on ? 'Stop Talking' : 'Start Talking';
         btn.style.background = on ? '#ef4444' : '#22c55e';
-        stopAllAudio();
-        speaking = false;
-        if (on) {
-          startMic();
-        } else {
-          st.innerText = 'Stopped';
-          live.innerText = '';
-          try { rec.abort(); } catch(_) {}
-        }
+        stopAllAudio(); speaking = false;
+        if (on) { startMic(); } else { st.innerText = 'Stopped'; live.innerText = ''; try { rec.abort(); } catch(_) {} }
       };
 
       if (rec) {
@@ -162,15 +133,13 @@ app.get('/', (req, res) => {
           if (interimTxt) live.innerText = interimTxt;
           if (!finalTxt.trim()) return;
 
-          live.innerText = '';
-          stopAllAudio();
-          const myTurn = turnId;
-          const reqLang = curLang;
+          live.innerText = ''; stopAllAudio();
+          const myTurn = turnId, reqLang = curLang;
           speaking = true;
           try { rec.abort(); } catch(_) {}
 
           ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
-          st.innerText = reqLang === 'en' ? '⚡ Thinking...' : '⚡ सोच रहा हूँ...';
+          st.innerText = reqLang === 'en' ? '⚡ Replying...' : '⚡ जवाब तैयार हो रहा है...';
 
           try {
             const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: finalTxt, lang: reqLang, history: hist}) });
@@ -184,8 +153,7 @@ app.get('/', (req, res) => {
 
             if (d.audio) {
               const aud = new Audio('data:audio/mp3;base64,' + d.audio);
-              currentAudio = aud;
-              aud.volume = 1.0;
+              currentAudio = aud; aud.volume = 1.0;
               aud.onended = () => finishSpeaking(myTurn);
               aud.onerror = () => finishSpeaking(myTurn);
               await aud.play();
@@ -196,10 +164,7 @@ app.get('/', (req, res) => {
               speechSynthesis.speak(u);
             }
           } catch (err) {
-            if (myTurn === turnId) {
-              speaking = false;
-              st.innerText = 'Err: ' + err.message;
-            }
+            if (myTurn === turnId) { speaking = false; st.innerText = 'Err: ' + err.message; }
           }
         };
         rec.onend = () => { if (on && !speaking) setTimeout(startMic, 200); };
@@ -209,4 +174,4 @@ app.get('/', (req, res) => {
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('PERFECT_V10_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('GEMINI_V11_READY'));
