@@ -36,15 +36,17 @@ app.post('/ask-stream', async (req, res) => {
 
     let buffer = '';
     let fullReply = '';
-    let ttsQueue = Promise.resolve();
+    let ttsQueue = Promise.resolve(); let idxCount = 0;
 
     const queueSentence = (sentence) => {
-      const clean = sentence.replace(/[*#_~]/g, '').trim();
+      const clean = sentence.replace(/[*#_~]/g, "").trim();
       if (!clean) return;
+      const audioPromise = synthMP3(clean, lang).catch(() => null);
       ttsQueue = ttsQueue.then(async () => {
-        try {
-          const audio = await synthMP3(clean, lang);
-          sendEvent({ type: 'chunk', text: clean, audio });
+        const audio = await audioPromise;
+        sendEvent({ type: "chunk", text: clean, audio });
+      });
+    };
         } catch (_) {
           sendEvent({ type: 'chunk', text: clean, audio: null });
         }
