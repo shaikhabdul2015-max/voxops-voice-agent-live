@@ -4,7 +4,7 @@ app.use(express.json());
 
 app.post('/ask', async (req, res) => {
   try {
-    const { text, history = [] } = req.body;
+    const { text, lang = 'hi', history = [] } = req.body;
     const key = process.env.GROQ_API_KEY;
     if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing' });
 
@@ -12,24 +12,31 @@ app.post('/ask', async (req, res) => {
     try {
       const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
       const mData = await mRes.json();
-      const valid = (mData.data || []).find(m => /llama|gpt-oss|gemma|qwen/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id));
-      if (valid) model = valid.id;
+      const list = mData.data || [];
+      const preferred = list.find(m => /llama-3\.3-70b|gpt-oss-120b|gpt-oss-20b|gemma2/i.test(m.id))
+        || list.find(m => /llama|gpt-oss|gemma/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id));
+      if (preferred) model = preferred.id;
     } catch (_) {}
+
+    const sysPrompt = lang === 'en'
+      ? 'You are VoxOps Voice AI. Reply ONLY in clear, natural English in 2 short sentences. No emojis.'
+      : 'Tum VoxOps Voice AI ho. Hamesha shuddh aur saral Hindi (Devanagari lipi) mein 2 chhote vakyon mein jawab do. Koi emoji mat lagao.';
 
     const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
+        max_tokens: 200,
         messages: [
-          { role: 'system', content: 'You are VoxOps Voice AI. Match the user language strictly: if the user speaks in English, reply ONLY in clear English. If the user speaks in Hindi or Hinglish, reply in natural Hindi (Devanagari). Keep answers short (2-3 crisp sentences) with no emojis.' },
-          ...history.slice(-6),
+          { role: 'system', content: sysPrompt },
+          ...history.slice(-4),
           { role: 'user', content: text }
         ]
       })
     });
     const d1 = await r1.json();
-    const reply = d1.choices?.[0]?.message?.content || d1.error?.message || 'कृपया फिर से बोलें।';
+    const reply = d1.choices?.[0]?.message?.content || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।');
     res.json({ reply });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -38,14 +45,18 @@ app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
   <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-    <h2>🎙️ VoxOps Bilingual Voice AI</h2>
+    <h2>🎙️ VoxOps Voice AI</h2>
+    <div style="margin-bottom:18px">
+      <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi</button>
+      <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English</button>
+    </div>
     <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
-    <div id="st" style="margin-top:15px;color:#38bdf8;font-weight:bold">Tap button to talk (Hindi / English)</div>
+    <div id="st" style="margin-top:15px;color:#38bdf8;font-weight:bold">Tap button to talk</div>
     <div id="live" style="margin-top:8px;color:#94a3b8;font-size:14px;min-height:20px"></div>
     <div id="ch" style="margin-top:15px;background:#1e293b;padding:15px;border-radius:10px;min-height:120px;text-align:left;line-height:1.6"></div>
     <script>
       const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
-      let hist = [], on = false, speaking = false;
+      let hist = [], on = false, speaking = false, curLang = 'hi';
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const rec = SR ? new SR() : null;
       if (rec) {
@@ -54,15 +65,27 @@ app.get('/', (req, res) => {
         rec.continuous = false;
       }
 
-      // Preload voices
       speechSynthesis.getVoices();
       speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+
+      window.setLang = (l) => {
+        curLang = l;
+        document.getElementById('lHi').style.background = l === 'hi' ? '#38bdf8' : '#1e293b';
+        document.getElementById('lHi').style.color = l === 'hi' ? '#000' : '#fff';
+        document.getElementById('lEn').style.background = l === 'en' ? '#38bdf8' : '#1e293b';
+        document.getElementById('lEn').style.color = l === 'en' ? '#000' : '#fff';
+        if (rec) {
+          rec.lang = l === 'en' ? 'en-IN' : 'hi-IN';
+          if (on && !speaking) { try { rec.abort(); } catch(_){} setTimeout(startMic, 250); }
+        }
+      };
 
       function startMic() {
         if (!on || speaking || !rec) return;
         try {
+          rec.lang = curLang === 'en' ? 'en-IN' : 'hi-IN';
           rec.start();
-          st.innerText = '🎤 Listening... Speak in Hindi or English';
+          st.innerText = curLang === 'en' ? '🎤 Listening (English)...' : '🎤 सुन रहा हूँ (Hindi)...';
         } catch (_) {}
       }
 
@@ -71,12 +94,10 @@ app.get('/', (req, res) => {
         try { rec.abort(); } catch(_) {}
         speechSynthesis.cancel();
 
-        const isHindi = /[\u0900-\u097F]/.test(text);
-        const lang = isHindi ? 'hi-IN' : 'en-IN';
+        const targetLang = curLang === 'en' ? 'en-IN' : 'hi-IN';
         const voices = speechSynthesis.getVoices();
-        const chosenVoice = voices.find(v => v.lang.includes(isHindi ? 'hi' : 'en-IN')) || voices.find(v => v.lang.includes(isHindi ? 'hi' : 'en'));
+        const chosenVoice = voices.find(v => v.lang.includes(targetLang)) || voices.find(v => v.lang.includes(curLang));
 
-        // Split into short sentences so mobile TTS never stutters
         const chunks = text.match(/[^।.!?]+[।.!?]*/g) || [text];
         let idx = 0;
 
@@ -90,9 +111,9 @@ app.get('/', (req, res) => {
           const part = chunks[idx++].trim();
           if (!part) return nextChunk();
           const u = new SpeechSynthesisUtterance(part);
-          u.lang = lang;
+          u.lang = targetLang;
           u.volume = 1.0;
-          u.rate = 1.18;
+          u.rate = 1.15;
           if (chosenVoice) u.voice = chosenVoice;
           u.onend = nextChunk;
           u.onerror = nextChunk;
@@ -124,22 +145,22 @@ app.get('/', (req, res) => {
             if (e.results[i].isFinal) finalTxt += e.results[i][0].transcript;
             else interimTxt += e.results[i][0].transcript;
           }
-          if (interimTxt) live.innerText = 'Hearing: ' + interimTxt;
+          if (interimTxt) live.innerText = interimTxt;
           if (!finalTxt.trim()) return;
 
           live.innerText = '';
           speaking = true;
           try { rec.abort(); } catch(_) {}
           ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
-          st.innerText = '🤔 Thinking...';
+          st.innerText = curLang === 'en' ? '🤔 Thinking...' : '🤔 सोच रहा हूँ...';
 
           try {
-            const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: finalTxt, history: hist}) });
+            const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: finalTxt, lang: curLang, history: hist}) });
             const d = await r.json();
             if (d.error) throw new Error(d.error);
             hist.push({role:'user',content:finalTxt},{role:'assistant',content:d.reply});
             ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
-            st.innerText = '🔊 Speaking...';
+            st.innerText = curLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
             speakSmooth(d.reply);
           } catch (err) {
             speaking = false;
@@ -153,4 +174,4 @@ app.get('/', (req, res) => {
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('BILINGUAL_V3_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('BILINGUAL_V4_READY'));
