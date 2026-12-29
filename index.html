@@ -153,16 +153,20 @@
                   { role: 'user', parts: [{ text: promptText }] }
                 ];
 
-            const gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + apiKey, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: sysPrompt }] },
-                contents,
-                generationConfig: { maxOutputTokens: 1500, temperature: 0.75 }
-              })
-            });
-            const gd = await gr.json();
+            let gd = {};
+            for (const mdl of ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
+              const gr = await fetch("https://googleapis.com" + mdl + ":generateContent?key=" + apiKey, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: sysPrompt }] },
+                  contents,
+                  generationConfig: { maxOutputTokens: 1500, temperature: 0.75 }
+                })
+              });
+              gd = await gr.json();
+              if (gd.candidates?.[0]?.content?.parts?.[0]?.text) break;
+            }
             if (myTurn !== turnId || !on) break;
             const partReply = (gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || '').replace(/[*#_~]/g, '').trim();
             if (!partReply) break;
