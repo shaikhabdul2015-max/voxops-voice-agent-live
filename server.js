@@ -13,14 +13,12 @@ app.post('/ask', async (req, res) => {
     const key = process.env.GROQ_API_KEY;
     if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing' });
 
-    let model = 'llama-3.3-70b-versatile';
+    let model = 'openai/gpt-oss-20b';
     try {
       const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
       const mData = await mRes.json();
       const list = mData.data || [];
-      const preferred = list.find(m => /llama-3\.3-70b|gemma2-9b|llama3-70b/i.test(m.id))
-        || list.find(m => /llama|gemma/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id));
-      if (preferred) model = preferred.id;
+      const preferred = list.find(m => /gpt-oss-20b|llama-4|llama-3\.3|gemma2/i.test(m.id)) || list.find(m => !/whisper|orpheus|tts|guard|vision|embed|moderation/i.test(m.id)); if (preferred) model = preferred.id;
     } catch (_) {}
 
     const sysPrompt = lang === 'en'
@@ -32,7 +30,7 @@ app.post('/ask', async (req, res) => {
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        max_tokens: 300,
+        max_tokens: 450,
         messages: [
           { role: 'system', content: sysPrompt },
           ...history.slice(-4),
