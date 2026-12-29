@@ -1,5 +1,4 @@
 import express from 'express';
-
 const app = express();
 app.use(express.json());
 
@@ -7,128 +6,92 @@ app.post('/ask', async (req, res) => {
   try {
     const { text, history = [] } = req.body;
     const key = process.env.GROQ_API_KEY;
-    if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing on Render' });
+    if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing' });
 
-    const llmRes = await fetch('https://groq.com', {
+    const r1 = await fetch('https://groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'llama-3.3-70b-versatile',
         messages: [
-          { role: 'system', content: 'You are VoxOps, a helpful voice AI assistant. Reply concisely in Hindi or English matching the user, without emojis or special symbols.' },
+          { role: 'system', content: 'You are VoxOps voice assistant. Reply shortly in Hindi or English matching user without emojis.' },
           ...history.slice(-6),
           { role: 'user', content: text }
         ]
       })
     });
-    const llmData = await llmRes.json();
-    const reply = llmData.choices?.[0]?.message?.content || 'Kripya phir se bolein.';
+    const d1 = await r1.json();
+    const reply = d1.choices?.[0]?.message?.content || 'Kripya phir se bolein.';
 
-    // Try Groq Orpheus TTS
-    let audioBase64 = null;
+    let audio = null;
     try {
-      const ttsRes = await fetch('https://groq.com', {
+      const r2 = await fetch('https://groq.com/openai/v1/audio/speech', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: 'canopylabs/orpheus-v1-english',
           voice: 'troy',
-          input: reply.replace(/[^\x00-\x7F]/g, '').trim() || 'Hello, how can I help you?',
+          input: reply.replace(/[^\x00-\x7F]/g, '').trim() || 'Hello, how can I help?',
           response_format: 'wav'
         })
       });
-      if (ttsRes.ok) {
-        const buf = Buffer.from(await ttsRes.arrayBuffer());
-        audioBase64 = buf.toString('base64');
-      }
+      if (r2.ok) audio = Buffer.from(await r2.arrayBuffer()).toString('base64');
     } catch (_) {}
 
-    res.json({ reply, audioBase64 });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+    res.json({ reply, audio });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/', (req, res) => {
-  res.send(`<!DOCTYPE html>
-<html>
-<head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:30px">
-  <h2>🎙️ VoxOps Live Voice Agent</h2>
-  <p style="color:#38bdf8">Powered by Groq AI + Fast Voice</p>
-  <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold;cursor:pointer">Start Talking</button>
-  <div id="status" style="margin-top:20px;color:#94a3b8">Tap button to talk</div>
-  <div id="chat" style="margin-top:20px;background:#1e293b;padding:15px;border-radius:10px;min-height:100px;text-align:left;line-height:1.6"></div>
-  <audio id="player" autoplay></audio>
-  <script>
-    const btn = document.getElementById('btn');
-    const st = document.getElementById('status');
-    const chat = document.getElementById('chat');
-    const player = document.getElementById('player');
-    let history = [];
-    let active = false;
+  res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:30px">
+    <h2>🎙️ VoxOps Voice AI</h2>
+    <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
+    <div id="st" style="margin-top:20px;color:#94a3b8">Tap to talk</div>
+    <div id="ch" style="margin-top:20px;background:#1e293b;padding:15px;border-radius:10px;min-height:90px;text-align:left"></div>
+    <audio id="au" autoplay></audio>
+    <script>
+      const btn = document.getElementById('btn'), st = document.getElementById('st'), ch = document.getElementById('ch'), au = document.getElementById('au');
+      let hist = [], on = false;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = SR ? new SR() : null;
+      if (rec) { rec.lang = 'en-IN'; rec.interimResults = false; }
 
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recog = SR ? new SR() : null;
-    if (recog) {
-      recog.lang = 'en-IN';
-      recog.interimResults = false;
-    }
-
-    function speakFallback(text) {
-      const u = new SpeechSynthesisUtterance(text);
-      u.onend = () => { if (active && recog) { st.innerText = '🎤 Listening...'; recog.start(); } };
-      speechSynthesis.speak(u);
-    }
-
-    btn.onclick = () => {
-      if (!recog) { st.innerText = 'Use Chrome browser for voice'; return; }
-      active = !active;
-      if (active) {
-        btn.innerText = 'Stop Talking';
-        btn.style.background = '#ef4444';
-        st.innerText = '🎤 Listening... Speak now';
-        recog.start();
-      } else {
-        btn.innerText = 'Start Talking';
-        btn.style.background = '#22c55e';
-        st.innerText = 'Stopped';
-        recog.stop();
-      }
-    };
-
-    if (recog) {
-      recog.onresult = async (e) => {
-        const text = e.results[0][0].transcript;
-        chat.innerHTML = '<b>You:</b> ' + text + '<br>' + chat.innerHTML;
-        st.innerText = '🤔 Thinking...';
-        try {
-          const r = await fetch('/ask', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, history })
-          });
-          const data = await r.json();
-          if (data.error) throw new Error(data.error);
-          history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply });
-          chat.innerHTML = '<b>VoxOps:</b> ' + data.reply + '<br>' + chat.innerHTML;
-          st.innerText = '🔊 Speaking...';
-          if (data.audioBase64) {
-            player.src = 'data:audio/wav;base64,' + data.audioBase64;
-            player.onended = () => { if (active) { st.innerText = '🎤 Listening...'; recog.start(); } };
-            await player.play();
-          } else {
-            speakFallback(data.reply);
-          }
-        } catch (err) {
-          st.innerText = 'Error: ' + err.message;
-        }
+      btn.onclick = () => {
+        if (!rec) return st.innerText = 'Use Chrome browser';
+        on = !on;
+        btn.innerText = on ? 'Stop Talking' : 'Start Talking';
+        btn.style.background = on ? '#ef4444' : '#22c55e';
+        if (on) { st.innerText = '🎤 Listening...'; rec.start(); } else { st.innerText = 'Stopped'; rec.stop(); }
       };
-      recog.onerror = () => { if (active) setTimeout(() => { try { recog.start(); } catch(_){} }, 500); };
-    }
-  </script>
-</body>
-</html>`);
+
+      if (rec) {
+        rec.onresult = async (e) => {
+          const text = e.results[0][0].transcript;
+          ch.innerHTML = '<b>You:</b> ' + text + '<br>' + ch.innerHTML;
+          st.innerText = '🤔 Thinking...';
+          try {
+            const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text, history: hist}) });
+            const d = await r.json();
+            if (d.error) throw new Error(d.error);
+            hist.push({role:'user',content:text},{role:'assistant',content:d.reply});
+            ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
+            st.innerText = '🔊 Speaking...';
+            if (d.audio) {
+              au.src = 'data:audio/wav;base64,' + d.audio;
+              au.onended = () => { if (on) { st.innerText = '🎤 Listening...'; rec.start(); } };
+              await au.play();
+            } else {
+              const u = new SpeechSynthesisUtterance(d.reply);
+              u.onend = () => { if (on) { st.innerText = '🎤 Listening...'; rec.start(); } };
+              speechSynthesis.speak(u);
+            }
+          } catch (err) { st.innerText = 'Err: ' + err.message; }
+        };
+        rec.onerror = () => { if (on) setTimeout(() => { try { rec.start(); } catch(_){} }, 500); };
+      }
+    </script>
+  </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('FAST_VOICE_SERVER_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('READY_8080'));
