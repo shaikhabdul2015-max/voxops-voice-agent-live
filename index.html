@@ -2,7 +2,7 @@
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v30</span></h2>
+  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v31</span></h2>
   <div style="margin-bottom:18px">
     <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">Hindi (Swara)</button>
     <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">English (Neerja)</button>
@@ -13,7 +13,7 @@
   
 
   <script>
-    const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
+    const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = { innerHTML: '' };
     let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null, apiKey = '', instantMode = false;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const rec = SR ? new SR() : null;
