@@ -2,7 +2,7 @@
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-  <h2>🎙️ VoxOps Smooth Human AI</h2>
+  <h2>🎙️ VoxOps Human AI <span style="font-size:12px;color:#38bdf8">v18</span></h2>
   <div style="margin-bottom:18px">
     <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi (Swara)</button>
     <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English (Neerja)</button>
@@ -106,91 +106,91 @@
         try { rec.abort(); } catch(_) {}
 
         ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
-        st.innerText = reqLang === 'en' ? '⚡ Replying...' : '⚡ जवाब तैयार हो रहा है...';
 
-        const isLong = /10\s*मिनट|10\s*minute|दस\s*मिनट|ten\s*minute|लंबी\s*कहानी|long\s*story|विस्तृत|detailed/i.test(finalTxt);
+        const isLong = /10|मिनट|minute|दस|ten|कहानी|story|विस्तृत|detailed|long/i.test(finalTxt);
         const totalChapters = isLong ? 5 : 1;
         let chapterContext = '';
 
-        for (let chIdx = 1; chIdx <= totalChapters; chIdx++) {
-          if (myTurn !== turnId || !on) break;
-
-          const sysPrompt = reqLang === 'en'
-            ? (isLong
-                ? 'You are VoxOps, a warm female human storyteller. Write Chapter ' + chIdx + ' of 5 of a deeply detailed, captivating 10-minute narration on the user topic. Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters together last a full 10 minutes. Continue seamlessly from previous chapters without repeating. No headings, no emojis, no markdown.'
-                : 'You are VoxOps, a warm female human voice assistant. Reply ONLY in clear, natural English in 2 to 3 complete sentences. No emojis.')
-            : (isLong
-                ? 'तुम वॉक्सऑप्स हो, एक कुशल महिला कथावाचक। विषय पर 10 मिनट की विस्तृत कहानी या जानकारी का भाग ' + chIdx + ' (कुल 5 भागों में से) लिखो। केवल इस एक भाग में कम से कम 300 शब्द (4 बड़े अनुच्छेद) शुद्ध और सरल हिंदी (देवनागरी लिपि) में लिखो ताकि पाँचों भाग मिलाकर पूरे 10 मिनट तक चलें। पिछले भाग से आगे की कहानी बिना दोहराए बढ़ाओ। कोई शीर्षक, नंबर या इमोजी मत लिखो।'
-                : 'तुम वॉक्सऑप्स हो, एक विनम्र महिला हिंदी सहायक। केवल शुद्ध हिंदी (देवनागरी लिपि) में 2 से 3 वाक्यों में पूरा जवाब दो। अपने लिए स्त्रीलिंग (बताती हूँ) और यूज़र के लिए "आप ... सकते हैं" का प्रयोग करो। कोई इमोजी मत लगाओ।');
-
-          const promptText = isLong
-            ? (chIdx === 1
-                ? 'विषय / Topic: ' + finalTxt + '\nअब भाग 1 (300+ शब्द) से विस्तार से शुरुआत करो:'
-                : 'पिछला भाग यहाँ समाप्त हुआ था: "' + chapterContext.slice(-250) + '"\nअब इस कहानी/जानकारी को आगे बढ़ाते हुए भाग ' + chIdx + ' (कुल 5 में से, 300+ शब्द) लिखो:')
-            : finalTxt;
-
-          if (chIdx === 1) {
-            st.innerText = reqLang === 'en' ? '⚡ Generating...' : '⚡ तैयार कर रही हूँ...';
-          }
-
-          const contents = isLong
-            ? [{ role: 'user', parts: [{ text: promptText }] }]
-            : [
-                ...hist.slice(-4).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-                { role: 'user', parts: [{ text: promptText }] }
-              ];
-
-          const gr = await fetch('https://googleapis.com' + apiKey, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: sysPrompt }] },
-              contents,
-              generationConfig: { maxOutputTokens: 1500, temperature: 0.75 }
-            })
-          });
-          const gd = await gr.json();
-          if (myTurn !== turnId || !on) break;
-          const partReply = (gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || '').replace(/[*#_~]/g, '').trim();
-          if (!partReply) break;
-
-          chapterContext += ' ' + partReply;
-          if (!isLong) {
-            hist.push({role:'user',content:finalTxt},{role:'assistant',content:partReply});
-          } else if (chIdx === totalChapters) {
-            hist.push({role:'user',content:finalTxt},{role:'assistant',content:chapterContext.slice(0, 600)});
-          }
-
-          if (chIdx === 1) {
-            ch.innerHTML = '<b>VoxOps:</b> <span id="turn_' + myTurn + '"></span><hr>' + ch.innerHTML;
-          }
-          const spanEl = document.getElementById('turn_' + myTurn);
-          if (spanEl) {
-            spanEl.innerHTML += (chIdx > 1 ? '<br><br>' : '') + partReply.replace(/\n+/g, '<br><br>');
-          }
-
-          const sentences = partReply.match(/[^।.!?]+[।.!?]*/g) || [partReply];
-          const chunks = [];
-          for (let i = 0; i < sentences.length; i += 3) {
-            const c = sentences.slice(i, i + 3).join(' ').trim();
-            if (c) chunks.push(c);
-          }
-
-          let nextAudioPromise = chunks.length > 0 ? fetchChunkAudio(chunks[0], reqLang) : Promise.resolve(null);
-
-          for (let i = 0; i < chunks.length; i++) {
+        try {
+          for (let chIdx = 1; chIdx <= totalChapters; chIdx++) {
             if (myTurn !== turnId || !on) break;
-            const currentAudioB64 = await nextAudioPromise;
-            if (i + 1 < chunks.length) {
-              nextAudioPromise = fetchChunkAudio(chunks[i + 1], reqLang);
+
+            const sysPrompt = reqLang === 'en'
+              ? (isLong
+                  ? 'You are VoxOps, a warm female storyteller. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration. Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Continue seamlessly without repeating. No headings or emojis.'
+                  : 'You are VoxOps, a warm female voice assistant. Reply ONLY in clear English in 2 to 3 complete sentences. No emojis.')
+              : (isLong
+                  ? 'तुम वॉक्सऑप्स हो, एक कुशल महिला कथावाचक। विषय पर 10 मिनट की विस्तृत कहानी या जानकारी का भाग ' + chIdx + ' (कुल 5 भागों में से) लिखो। केवल इस एक भाग में कम से कम 300 शब्द (4 बड़े अनुच्छेद) शुद्ध और सरल हिंदी (देवनागरी लिपि) में लिखो ताकि पाँचों भाग मिलाकर पूरे 10 मिनट चलें। पिछले भाग से आगे की कहानी बिना दोहराए बढ़ाओ। कोई शीर्षक, नंबर या इमोजी मत लिखो।'
+                  : 'तुम वॉक्सऑप्स हो, एक विनम्र महिला हिंदी सहायक। केवल शुद्ध हिंदी (देवनागरी लिपि) में 2 से 3 वाक्यों में पूरा जवाब दो। अपने लिए स्त्रीलिंग (बताती हूँ) और यूज़र के लिए "आप ... सकते हैं" का प्रयोग करो। कोई इमोजी मत लगाओ।');
+
+            const promptText = isLong
+              ? (chIdx === 1
+                  ? 'विषय: ' + finalTxt + '\nअब भाग 1 (कम से कम 300 शब्द) से विस्तार से शुरुआत करो:'
+                  : 'पिछला भाग यहाँ रुका था: "' + chapterContext.slice(-250) + '"\nअब इस कहानी/जानकारी को आगे बढ़ाते हुए भाग ' + chIdx + ' (कुल 5 में से, कम से कम 300 शब्द) लिखो:')
+              : finalTxt;
+
+            if (chIdx === 1) {
+              st.innerText = reqLang === 'en' ? '⚡ Generating...' : '⚡ तैयार कर रही हूँ...';
             }
+
+            const contents = isLong
+              ? [{ role: 'user', parts: [{ text: promptText }] }]
+              : [
+                  ...hist.slice(-4).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+                  { role: 'user', parts: [{ text: promptText }] }
+                ];
+
+            const gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + apiKey, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: sysPrompt }] },
+                contents,
+                generationConfig: { maxOutputTokens: 1500, temperature: 0.75 }
+              })
+            });
+            const gd = await gr.json();
             if (myTurn !== turnId || !on) break;
-            const label = isLong ? (' (भाग ' + chIdx + '/5)') : '';
-            st.innerText = (reqLang === 'en' ? '🔊 Speaking' : '🔊 बोल रही हूँ') + label + '...';
-            await playClip(currentAudioB64, chunks[i], reqLang, myTurn);
+            const partReply = (gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || '').replace(/[*#_~]/g, '').trim();
+            if (!partReply) break;
+
+            chapterContext += ' ' + partReply;
+            if (!isLong) {
+              hist.push({role:'user',content:finalTxt},{role:'assistant',content:partReply});
+            } else if (chIdx === totalChapters) {
+              hist.push({role:'user',content:finalTxt},{role:'assistant',content:chapterContext.slice(0, 600)});
+            }
+
+            if (chIdx === 1) {
+              ch.innerHTML = '<b>VoxOps:</b> <span id="turn_' + myTurn + '"></span><hr>' + ch.innerHTML;
+            }
+            const spanEl = document.getElementById('turn_' + myTurn);
+            if (spanEl) {
+              spanEl.innerHTML += (chIdx > 1 ? '<br><br>' : '') + partReply.replace(/\n+/g, '<br><br>');
+            }
+
+            const sentences = partReply.match(/[^।.!?]+[।.!?]*/g) || [partReply];
+            const chunks = [];
+            for (let i = 0; i < sentences.length; i += 3) {
+              const c = sentences.slice(i, i + 3).join(' ').trim();
+              if (c) chunks.push(c);
+            }
+
+            let nextAudioPromise = chunks.length > 0 ? fetchChunkAudio(chunks[0], reqLang) : Promise.resolve(null);
+
+            for (let i = 0; i < chunks.length; i++) {
+              if (myTurn !== turnId || !on) break;
+              const currentAudioB64 = await nextAudioPromise;
+              if (i + 1 < chunks.length) {
+                nextAudioPromise = fetchChunkAudio(chunks[i + 1], reqLang);
+              }
+              if (myTurn !== turnId || !on) break;
+              const label = isLong ? (' (भाग ' + chIdx + '/5)') : '';
+              st.innerText = (reqLang === 'en' ? '🔊 Speaking' : '🔊 बोल रही हूँ') + label + '...';
+              await playClip(currentAudioB64, chunks[i], reqLang, myTurn);
+            }
           }
-        }
-        finishSpeaking(myTurn);
+          finishSpeaking(myTurn);
         } catch (err) {
           if (myTurn === turnId) { speaking = false; st.innerText = 'Err: ' + err.message; }
         }
