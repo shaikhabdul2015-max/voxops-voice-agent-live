@@ -32,4 +32,5 @@ app.use((req, res) => {
   res.type('html').send(fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8'));
 });
 
+if (!process.env.VERCEL) app.listen(process.env.PORT || 8080, () => console.log("BOTH_VERCEL_AND_RENDER_READY"));
 export default app;
