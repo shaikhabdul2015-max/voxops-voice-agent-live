@@ -8,7 +8,7 @@ app.post('/ask', async (req, res) => {
     const key = process.env.GROQ_API_KEY;
     if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing' });
 
-    const r1 = await fetch('https://groq.com/openai/v1/chat/completions', {
+    const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -25,7 +25,7 @@ app.post('/ask', async (req, res) => {
 
     let audio = null;
     try {
-      const r2 = await fetch('https://groq.com/openai/v1/audio/speech', {
+      const r2 = await fetch('https://api.groq.com/openai/v1/audio/speech', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
         body: JSON.stringify({
