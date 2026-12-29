@@ -10,13 +10,13 @@ A real-time, natural-sounding **Bilingual AI Voice Assistant** (Hindi & English)
 
 ```mermaid
 flowchart LR
-    User([🎙️ User Voice]) -->|Web Speech API| UI[index.html Frontend]
-    UI -->|Fetch Config| CFG[/api/cfg.js]
-    UI -->|Direct Prompt / 5 Chapters| Gemini[Google Gemini 3.5 Flash-Lite]
-    Gemini -->|Natural Text Stream| UI
-    UI -->|Parallel 3-Clip Queue| TTS[/api/tts.js Neural TTS]
-    TTS -->|MP3 Audio Base64| UI
-    UI -->|Gapless Playback| Speaker([🔊 Swara / Neerja Voice])
+    User(["User Voice"]) -->|"Web Speech API"| UI["index.html Frontend"]
+    UI -->|"Fetch Config"| CFG["/api/cfg.js"]
+    UI -->|"Direct Prompt / 5 Chapters"| Gemini["Google Gemini 3.5 Flash-Lite"]
+    Gemini -->|"Natural Text Stream"| UI
+    UI -->|"Parallel 3-Clip Queue"| TTS["/api/tts.js Neural TTS"]
+    TTS -->|"MP3 Audio Base64"| UI
+    UI -->|"Gapless Playback"| Speaker(["Swara / Neerja Voice"])
 ```
 
 ---
