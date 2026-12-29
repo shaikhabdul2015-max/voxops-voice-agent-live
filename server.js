@@ -162,4 +162,5 @@ app.get('/', (req, res) => {
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('SMOOTH_HUMAN_FINAL_READY'));
+if (!process.env.VERCEL) app.listen(process.env.PORT || 8080, () => console.log('SMOOTH_HUMAN_FINAL_READY'));
+export default app;
