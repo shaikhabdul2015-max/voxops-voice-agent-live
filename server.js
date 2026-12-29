@@ -19,7 +19,7 @@ app.get('/', (req, res) => {
   <button id="btn" onclick="start()" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
   <div id="status" style="margin-top:20px;color:#94a3b8">Tap button to connect</div>
   <div id="chat" style="margin-top:25px;text-align:left;max-width:500px;margin-inline:auto;background:#1e293b;padding:20px;border-radius:12px;min-height:120px"></div>
-  <script src="https://jsdelivr.net"></script>
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
   <script>
   async function start(){
     const st = document.getElementById('status');
