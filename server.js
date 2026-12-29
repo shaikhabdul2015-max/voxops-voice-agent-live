@@ -1,4 +1,9 @@
 import express from 'express';
+import { EdgeTTS } from 'node-edge-tts';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
 const app = express();
 app.use(express.json());
 
@@ -13,14 +18,14 @@ app.post('/ask', async (req, res) => {
       const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
       const mData = await mRes.json();
       const list = mData.data || [];
-      const preferred = list.find(m => /llama-3\.3-70b|gpt-oss-120b|gpt-oss-20b|gemma2/i.test(m.id))
+      const preferred = list.find(m => /llama-3\.3-70b|gemma2-9b|llama3-70b/i.test(m.id))
         || list.find(m => /llama|gemma/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id));
       if (preferred) model = preferred.id;
     } catch (_) {}
 
     const sysPrompt = lang === 'en'
-      ? 'You are VoxOps Voice AI. Reply ONLY in clear, natural English in 2 short sentences. No emojis.'
-      : 'Tum VoxOps Voice AI ho. Hamesha shuddh aur saral Hindi (Devanagari lipi) mein 2 chhote vakyon mein jawab do. Koi emoji mat lagao.';
+      ? 'You are VoxOps Voice AI. Reply ONLY in warm, natural, conversational English in 2 short sentences. No emojis or markdown.'
+      : 'Tum VoxOps Voice AI ho. Hamesha shuddh, saral aur natural bolchal ki Hindi (Devanagari lipi) mein 2 chhote vakyon mein jawab do. Koi emoji ya symbol mat lagao.';
 
     const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -36,8 +41,20 @@ app.post('/ask', async (req, res) => {
       })
     });
     const d1 = await r1.json();
-    const reply = d1.choices?.[0]?.message?.content || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।');
-    res.json({ reply });
+    const reply = (d1.choices?.[0]?.message?.content || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।')).replace(/[*#_~]/g, '');
+
+    // Generate smooth human-like Neural Audio
+    let audioBase64 = null;
+    try {
+      const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
+      const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
+      const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '.mp3');
+      await tts.ttsPromise(reply, tmpFile);
+      audioBase64 = fs.readFileSync(tmpFile).toString('base64');
+      fs.unlinkSync(tmpFile);
+    } catch (_) {}
+
+    res.json({ reply, audioBase64 });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -45,17 +62,18 @@ app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
   <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-    <h2>🎙️ VoxOps Voice AI</h2>
+    <h2>🎙️ VoxOps Human Voice AI</h2>
     <div style="margin-bottom:18px">
-      <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi</button>
-      <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English</button>
+      <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi (Swara)</button>
+      <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English (Neerja)</button>
     </div>
     <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
     <div id="st" style="margin-top:15px;color:#38bdf8;font-weight:bold">Tap button to talk</div>
     <div id="live" style="margin-top:8px;color:#94a3b8;font-size:14px;min-height:20px"></div>
     <div id="ch" style="margin-top:15px;background:#1e293b;padding:15px;border-radius:10px;min-height:120px;text-align:left;line-height:1.6"></div>
+    <audio id="player" playsinline></audio>
     <script>
-      const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
+      const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch'), player = document.getElementById('player');
       let hist = [], on = false, speaking = false, curLang = 'hi';
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const rec = SR ? new SR() : null;
@@ -65,10 +83,8 @@ app.get('/', (req, res) => {
         rec.continuous = false;
       }
 
-      speechSynthesis.getVoices();
-      speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
-
-      window.setLang = (l) => { hist = [];
+      window.setLang = (l) => {
+        hist = [];
         curLang = l;
         document.getElementById('lHi').style.background = l === 'hi' ? '#38bdf8' : '#1e293b';
         document.getElementById('lHi').style.color = l === 'hi' ? '#000' : '#fff';
@@ -89,37 +105,34 @@ app.get('/', (req, res) => {
         } catch (_) {}
       }
 
-      function speakSmooth(text) {
+      function finishSpeaking() {
+        speaking = false;
+        live.innerText = '';
+        if (on) setTimeout(startMic, 300);
+      }
+
+      function playHumanAudio(b64, fallbackText) {
         speaking = true;
         try { rec.abort(); } catch(_) {}
-        speechSynthesis.cancel();
-
-        const targetLang = curLang === 'en' ? 'en-IN' : 'hi-IN';
-        const voices = speechSynthesis.getVoices();
-        const chosenVoice = voices.find(v => v.lang.includes(targetLang)) || voices.find(v => v.lang.includes(curLang));
-
-        const chunks = text.match(/[^।.!?]+[।.!?]*/g) || [text];
-        let idx = 0;
-
-        function nextChunk() {
-          if (!on || idx >= chunks.length) {
-            speaking = false;
-            live.innerText = '';
-            if (on) setTimeout(startMic, 350);
-            return;
-          }
-          const part = chunks[idx++].trim();
-          if (!part) return nextChunk();
-          const u = new SpeechSynthesisUtterance(part);
-          u.lang = targetLang;
-          u.volume = 1.0;
-          u.rate = 1.15;
-          if (chosenVoice) u.voice = chosenVoice;
-          u.onend = nextChunk;
-          u.onerror = nextChunk;
-          speechSynthesis.speak(u);
+        if (b64) {
+          player.src = 'data:audio/mp3;base64,' + b64;
+          player.volume = 1.0;
+          player.onended = finishSpeaking;
+          player.onerror = () => speakFallback(fallbackText);
+          player.play().catch(() => speakFallback(fallbackText));
+        } else {
+          speakFallback(fallbackText);
         }
-        nextChunk();
+      }
+
+      function speakFallback(text) {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = curLang === 'en' ? 'en-IN' : 'hi-IN';
+        u.rate = 1.1;
+        u.onend = finishSpeaking;
+        u.onerror = finishSpeaking;
+        speechSynthesis.speak(u);
       }
 
       btn.onclick = () => {
@@ -128,11 +141,14 @@ app.get('/', (req, res) => {
         btn.innerText = on ? 'Stop Talking' : 'Start Talking';
         btn.style.background = on ? '#ef4444' : '#22c55e';
         if (on) {
+          // Unlock audio on user click
+          player.play().catch(()=>{});
           startMic();
         } else {
           speaking = false;
           st.innerText = 'Stopped';
           live.innerText = '';
+          player.pause();
           try { rec.abort(); } catch(_) {}
           speechSynthesis.cancel();
         }
@@ -161,7 +177,7 @@ app.get('/', (req, res) => {
             hist.push({role:'user',content:finalTxt},{role:'assistant',content:d.reply});
             ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
             st.innerText = curLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
-            speakSmooth(d.reply);
+            playHumanAudio(d.audioBase64, d.reply);
           } catch (err) {
             speaking = false;
             st.innerText = 'Err: ' + err.message;
@@ -174,4 +190,4 @@ app.get('/', (req, res) => {
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('BILINGUAL_V4_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('HUMAN_VOICE_V5_READY'));
