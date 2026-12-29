@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { AccessToken, AgentDispatchClient } from 'livekit-server-sdk';
 
-const app = express();
+const app = express(); const LANGS = JSON.parse(fs.readFileSync("langs.json","utf8"));
 app.get('/token', async (req, res) => {
   const room = 'voxops-' + Date.now();
   const at = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, { identity: 'user-' + Math.floor(Math.random()*999) });
@@ -13,7 +13,7 @@ app.get('/token', async (req, res) => {
 });
 
 app.get('/', (req, res) => {
-  res.send(`<!DOCTYPE html><html><body style="background:#090d16;color:#f8fafc;font-family:sans-serif;text-align:center;padding:24px">
+  const opts = LANGS.map(l=>`<option value="${l[0]}|${l[2]}|${l[1]}">${l[1]}</option>`).join(""); res.send(`<!DOCTYPE html><html><body style="background:#090d16;color:#f8fafc;font-family:sans-serif;text-align:center;padding:24px">
   <h2>⚡ VoxOps — No More Slow RAG Calls</h2>
   <p style="color:#38bdf8">LiveKit WebRTC + Moss Inference + Instant RAG</p>
   <button onclick="start()" style="padding:16px 32px;font-size:18px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold;cursor:pointer">🎙️ Start Voice Demo</button>
