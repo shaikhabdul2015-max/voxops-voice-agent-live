@@ -27,7 +27,7 @@ app.post('/ask-stream', async (req, res) => {
   const sendEvent = (obj) => res.write('data: ' + JSON.stringify(obj) + '\n\n');
 
   try {
-    const { text, lang = 'hi', history = [] } = req.body;
+    const { text, lang = 'hi', history = [], fastMode = true } = req.body;
     const gemKey = process.env.GEMINI_API_KEY;
     const groqKey = process.env.GROQ_API_KEY;
 
@@ -41,7 +41,7 @@ app.post('/ask-stream', async (req, res) => {
     const queueSentence = (sentence) => {
       const clean = sentence.replace(/[*#_~]/g, "").trim();
       if (!clean) return;
-      const audioPromise = synthMP3(clean, lang).catch(() => null);
+      const audioPromise = fastMode ? Promise.resolve(null) : synthMP3(clean, lang).catch(() => null);
       ttsQueue = ttsQueue.then(async () => {
         const audio = await audioPromise;
         sendEvent({ type: "chunk", text: clean, audio });
@@ -133,7 +133,7 @@ app.get('/', (req, res) => {
   res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
   <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
     <h2>🎙️ VoxOps Real-Time Voice AI</h2>
-    <div style="margin-bottom:18px">
+    <div style="margin-bottom:10px"><button id="mFast" onclick="setMode(true)" style="padding:7px 14px;font-size:13px;border-radius:20px;border:none;font-weight:bold;background:#22c55e;color:#000;margin-right:6px">⚡ Instant (0.2s)</button><button id="mHd" onclick="setMode(false)" style="padding:7px 14px;font-size:13px;border-radius:20px;border:none;font-weight:bold;background:#1e293b;color:#fff">🎙️ HD Human</button></div><div style="margin-bottom:18px">
       <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi (Swara)</button>
       <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English (Neerja)</button>
     </div>
@@ -143,7 +143,7 @@ app.get('/', (req, res) => {
     <div id="ch" style="margin-top:15px;background:#1e293b;padding:15px;border-radius:10px;min-height:120px;text-align:left;line-height:1.6"></div>
     <script>
       const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
-      let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null;
+      let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null, fastMode = true;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const rec = SR ? new SR() : null;
       if (rec) { rec.lang = 'hi-IN'; rec.interimResults = true; rec.continuous = false; }
@@ -154,7 +154,7 @@ app.get('/', (req, res) => {
         speechSynthesis.cancel();
       }
 
-      window.setLang = (l) => {
+      window.setMode = (m) => { fastMode = m; document.getElementById("mFast").style.background = m ? "#22c55e" : "#1e293b"; document.getElementById("mFast").style.color = m ? "#000" : "#fff"; document.getElementById("mHd").style.background = !m ? "#22c55e" : "#1e293b"; document.getElementById("mHd").style.color = !m ? "#000" : "#fff"; }; window.setLang = (l) => {
         stopAllAudio(); speaking = false; hist = []; curLang = l;
         document.getElementById('lHi').style.background = l === 'hi' ? '#38bdf8' : '#1e293b';
         document.getElementById('lHi').style.color = l === 'hi' ? '#000' : '#fff';
@@ -179,7 +179,7 @@ app.get('/', (req, res) => {
             aud.play().catch(resolve);
           } else {
             const u = new SpeechSynthesisUtterance(fallbackText);
-            u.lang = lang === 'en' ? 'en-IN' : 'hi-IN';
+            u.lang = lang === 'en' ? 'en-IN' : 'hi-IN'; u.rate = 1.15;
             u.onend = resolve;
             u.onerror = resolve;
             speechSynthesis.speak(u);
@@ -241,7 +241,7 @@ app.get('/', (req, res) => {
             const resp = await fetch('/ask-stream', {
               method: 'POST',
               headers: {'Content-Type':'application/json'},
-              body: JSON.stringify({text: finalTxt, lang: reqLang, history: hist})
+              body: JSON.stringify({text: finalTxt, lang: reqLang, history: hist, fastMode})
             });
 
             const reader = resp.body.getReader();
