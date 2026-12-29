@@ -21,7 +21,7 @@ app.get('/', (req, res) => {
   <div id="chat" style="margin-top:25px;text-align:left;max-width:500px;margin-inline:auto;background:#1e293b;padding:20px;border-radius:12px;min-height:120px"></div>
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
   <script>
-  async function start(){
+  async function start(){ try { try {
     const st = document.getElementById('status');
     st.innerText = 'Connecting to LiveKit...';
     const { token, url } = await (await fetch('/token')).json();
@@ -37,6 +37,6 @@ app.get('/', (req, res) => {
     await room.localParticipant.setMicrophoneEnabled(true);
     st.innerText = '🎤 Mic Live! Speak now...';
   }
-  </script></body></html>`);
+  } catch(e) { document.getElementById('status').innerText = 'Err: ' + e.message; } </script></body></html>`);
 });
 app.listen(process.env.PORT || 8080, () => console.log('WEB_UI_READY_8080'));
