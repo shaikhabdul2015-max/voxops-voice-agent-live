@@ -14,7 +14,7 @@ app.post('/ask', async (req, res) => {
       const mData = await mRes.json();
       const list = mData.data || [];
       const preferred = list.find(m => /llama-3\.3-70b|gpt-oss-120b|gpt-oss-20b|gemma2/i.test(m.id))
-        || list.find(m => /llama|gpt-oss|gemma/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id));
+        || list.find(m => /llama|gemma/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id));
       if (preferred) model = preferred.id;
     } catch (_) {}
 
@@ -27,7 +27,7 @@ app.post('/ask', async (req, res) => {
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        max_tokens: 200,
+        max_tokens: 300,
         messages: [
           { role: 'system', content: sysPrompt },
           ...history.slice(-4),
@@ -68,7 +68,7 @@ app.get('/', (req, res) => {
       speechSynthesis.getVoices();
       speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 
-      window.setLang = (l) => {
+      window.setLang = (l) => { hist = [];
         curLang = l;
         document.getElementById('lHi').style.background = l === 'hi' ? '#38bdf8' : '#1e293b';
         document.getElementById('lHi').style.color = l === 'hi' ? '#000' : '#fff';
