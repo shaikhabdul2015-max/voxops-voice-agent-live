@@ -12,7 +12,7 @@ app.post('/ask', async (req, res) => {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: 'llama-3.1-8b-instant',
         messages: [
           { role: 'system', content: 'You are VoxOps voice assistant. Reply shortly in Hindi or English matching user without emojis.' },
           ...history.slice(-6),
@@ -21,7 +21,7 @@ app.post('/ask', async (req, res) => {
       })
     });
     const d1 = await r1.json();
-    const reply = d1.choices?.[0]?.message?.content || 'Kripya phir se bolein.';
+    const reply = d1.choices?.[0]?.message?.content || d1.error?.message || 'Kripya phir se bolein.';
 
     let audio = null;
     try {
@@ -49,7 +49,7 @@ app.get('/', (req, res) => {
     <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
     <div id="st" style="margin-top:20px;color:#94a3b8">Tap to talk</div>
     <div id="ch" style="margin-top:20px;background:#1e293b;padding:15px;border-radius:10px;min-height:90px;text-align:left"></div>
-    <audio id="au" autoplay></audio>
+    <audio id="au" autoplay playsinline></audio>
     <script>
       const btn = document.getElementById('btn'), st = document.getElementById('st'), ch = document.getElementById('ch'), au = document.getElementById('au');
       let hist = [], on = false;
@@ -76,13 +76,13 @@ app.get('/', (req, res) => {
             if (d.error) throw new Error(d.error);
             hist.push({role:'user',content:text},{role:'assistant',content:d.reply});
             ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
-            st.innerText = '🔊 Speaking...';
+            st.innerText = '🔊 Speaking...'; try { rec.abort(); } catch(_){} au.volume = 1.0;
             if (d.audio) {
               au.src = 'data:audio/wav;base64,' + d.audio;
               au.onended = () => { if (on) { st.innerText = '🎤 Listening...'; rec.start(); } };
               await au.play();
             } else {
-              const u = new SpeechSynthesisUtterance(d.reply);
+              const u = new SpeechSynthesisUtterance(d.reply); u.volume = 1.0; u.rate = 1.05;
               u.onend = () => { if (on) { st.innerText = '🎤 Listening...'; rec.start(); } };
               speechSynthesis.speak(u);
             }
