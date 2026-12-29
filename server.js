@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 
 const app = express();
 app.use(express.json());
@@ -10,6 +11,20 @@ const KNOWLEDGE_BASE = [
   { topic: 'warranty', keys: ['warranty', 'guarantee', 'repair', 'broken'], text: 'All hardware devices include a 2-year replacement warranty covering battery and motherboard.' },
   { topic: 'shipping', keys: ['ship', 'shipping', 'delivery', 'deliver', 'courier'], text: 'Express delivery takes 24 hours across major Indian cities including Mumbai, Pune, and Delhi.' },
 ];
+
+app.get('/tts', async (req, res) => {
+  try {
+    const text = (req.query.text || '').slice(0, 300);
+    if (!text) return res.status(400).end();
+    const tts = new MsEdgeTTS();
+    await tts.setMetadata('en-US-AriaNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(text);
+    res.setHeader('Content-Type', 'audio/mpeg');
+    audioStream.pipe(res);
+  } catch (e) {
+    res.status(500).end();
+  }
+});
 
 app.post('/inject', (req, res) => {
   const fact = (req.body.fact || '').trim();
@@ -46,7 +61,7 @@ app.post('/ask', async (req, res) => {
       body: JSON.stringify({
         model: 'moss/fastlane-1',
         messages: [
-          { role: 'system', content: `You are VoxOps Enterprise Voice AI on Moss. Retrieved context in ${ragMs}ms: "${context}". ${action ? `Confirm action ${action.title} (${action.id}).` : ''} Reply in 1 crisp, confident sentence.` },
+          { role: 'system', content: `You are VoxOps Enterprise Voice AI on Moss. Retrieved context in ${ragMs}ms: "${context}". ${action ? `Confirm action ${action.title} (${action.id}).` : ''} Reply in 1 crisp, natural sentence.` },
           { role: 'user', content: req.body.q }
         ]
       })
@@ -66,7 +81,7 @@ app.get('/', (req, res) => {
   <div style="max-width:520px;margin:auto">
     <div style="display:inline-block;padding:4px 12px;border-radius:20px;background:#0f2942;color:#38bdf8;font-size:12px;font-weight:bold;margin-bottom:6px">MOSS INFERENCE HACKATHON EDITION</div>
     <h2 style="margin:4px 0">⚡ VoxOps Enterprise</h2>
-    <p style="color:#94a3b8;font-size:13px;margin:0 0 14px">Zero-Latency Voice RAG + Autonomous Actions</p>
+    <p style="color:#94a3b8;font-size:13px;margin:0 0 14px">Zero-Latency Voice RAG + Neural HD Voice</p>
 
     <button onclick="talk()" style="padding:15px 30px;font-size:17px;border-radius:50px;background:linear-gradient(90deg,#22c55e,#10b981);color:#000;border:none;font-weight:800;box-shadow:0 0 20px rgba(34,197,94,0.4)">🎙️ Speak to VoxOps</button>
 
@@ -87,7 +102,7 @@ app.get('/', (req, res) => {
     </div>
 
     <div id="actionBox" style="display:none;margin-top:10px;padding:10px;background:#172554;border:1px solid #60a5fa;border-radius:10px;color:#93c5fd;font-weight:bold"></div>
-    <div id="status" style="color:#94a3b8;font-size:13px;margin:10px 0">Ready — Tap Speak or try a quick command</div>
+    <div id="status" style="color:#94a3b8;font-size:13px;margin:10px 0">Ready — Tap Speak or ask below</div>
     <div id="chat" style="text-align:left;background:#0f172a;border:1px solid #1e293b;padding:14px;border-radius:12px;min-height:110px;max-height:200px;overflow-y:auto;font-size:14px;line-height:1.5"></div>
 
     <div style="margin-top:14px;background:#0f172a;border:1px dashed #475569;padding:12px;border-radius:10px;text-align:left">
@@ -99,12 +114,21 @@ app.get('/', (req, res) => {
     </div>
   </div>
   <script>
-  function speak(t){ window.speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); window.speechSynthesis.speak(u); }
+  let currentAudio = null;
+  function speak(t){
+    if(currentAudio){ currentAudio.pause(); }
+    window.speechSynthesis.cancel();
+    currentAudio = new Audio('/tts?text=' + encodeURIComponent(t));
+    currentAudio.play().catch(() => {
+      const u = new SpeechSynthesisUtterance(t);
+      window.speechSynthesis.speak(u);
+    });
+  }
   async function inject(){
     const f = document.getElementById('factInp').value;
     if(!f) return;
     await fetch('/inject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fact:f})});
-    document.getElementById('status').innerText='✅ New knowledge injected into Moss memory! Ask about it now.';
+    document.getElementById('status').innerText='✅ New knowledge injected! Ask about it now.';
     document.getElementById('factInp').value='';
   }
   function talk(){
@@ -126,10 +150,10 @@ app.get('/', (req, res) => {
     const ab = document.getElementById('actionBox');
     if(res.action){ ab.style.display='block'; ab.innerText = res.action.title + ' • ID: ' + res.action.id + ' [' + res.action.status + ']'; }
     else { ab.style.display='none'; }
-    document.getElementById('status').innerText = '🔊 Speaking (' + res.topic.toUpperCase() + ')...';
+    document.getElementById('status').innerText = '🔊 Speaking HD Neural Voice...';
     document.getElementById('chat').innerHTML = '<div style="margin-bottom:10px"><b style="color:#4ade80">VoxOps:</b> '+res.reply+'</div>' + document.getElementById('chat').innerHTML;
     speak(res.reply);
   }
   </script></body></html>`);
 });
-app.listen(8080, () => console.log('VOXOPS_ENTERPRISE_READY_8080'));
+app.listen(8080, () => console.log('VOXOPS_HD_VOICE_READY_8080'));
