@@ -8,7 +8,6 @@ app.post('/ask', async (req, res) => {
     const key = process.env.GROQ_API_KEY;
     if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing' });
 
-    // Auto-pick available active chat model on Groq
     let model = 'llama-3.3-70b-versatile';
     try {
       const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
@@ -23,7 +22,7 @@ app.post('/ask', async (req, res) => {
       body: JSON.stringify({
         model,
         messages: [
-          { role: 'system', content: 'Tum VoxOps voice AI assistant ho. Hamesha saral aur natural Hindi (Devanagari ya Hinglish) mein chhota jawab do. Koi emoji ya special symbol mat likho.' },
+          { role: 'system', content: 'Tum VoxOps Hindi Voice AI ho. User kuch bhi bole (Hindi, Hinglish ya English), tum hamesha saral aur spasht Hindi (Devanagari lipi) mein chhota aur sahi jawab do. Koi emoji mat lagao.' },
           ...history.slice(-6),
           { role: 'user', content: text }
         ]
@@ -36,32 +35,50 @@ app.post('/ask', async (req, res) => {
 });
 
 app.get('/', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-  <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:30px">
+  <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
     <h2>🎙️ VoxOps Hindi Voice AI</h2>
     <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
-    <div id="st" style="margin-top:20px;color:#94a3b8">बात करने के लिए बटन दबाएं</div>
-    <div id="ch" style="margin-top:20px;background:#1e293b;padding:15px;border-radius:10px;min-height:100px;text-align:left;line-height:1.6"></div>
+    <div id="st" style="margin-top:15px;color:#38bdf8;font-weight:bold">बात करने के लिए बटन दबाएं</div>
+    <div id="live" style="margin-top:8px;color:#94a3b8;font-size:14px;min-height:20px"></div>
+    <div id="ch" style="margin-top:15px;background:#1e293b;padding:15px;border-radius:10px;min-height:120px;text-align:left;line-height:1.6"></div>
     <script>
-      const btn = document.getElementById('btn'), st = document.getElementById('st'), ch = document.getElementById('ch');
-      let hist = [], on = false;
+      const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
+      let hist = [], on = false, speaking = false;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const rec = SR ? new SR() : null;
-      if (rec) { rec.lang = 'hi-IN'; rec.interimResults = false; }
+      if (rec) {
+        rec.lang = 'hi-IN';
+        rec.interimResults = true;
+        rec.continuous = false;
+      }
+
+      function startMic() {
+        if (!on || speaking || !rec) return;
+        try {
+          rec.start();
+          st.innerText = '🎤 सुन रहा हूँ... बोलिए';
+        } catch (_) {}
+      }
 
       function speakHindi(text) {
+        speaking = true;
         try { rec.abort(); } catch(_) {}
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
         u.lang = 'hi-IN';
         u.volume = 1.0;
         u.rate = 1.0;
-        const voices = speechSynthesis.getVoices();
-        const hiVoice = voices.find(v => v.lang.includes('hi'));
+        const hiVoice = speechSynthesis.getVoices().find(v => v.lang.includes('hi'));
         if (hiVoice) u.voice = hiVoice;
-        u.onend = () => {
-          if (on) { st.innerText = '🎤 सुन रहा हूँ... बोलिए'; try { rec.start(); } catch(_){} }
+        const done = () => {
+          speaking = false;
+          live.innerText = '';
+          if (on) setTimeout(startMic, 500);
         };
+        u.onend = done;
+        u.onerror = done;
         speechSynthesis.speak(u);
       }
 
@@ -70,29 +87,51 @@ app.get('/', (req, res) => {
         on = !on;
         btn.innerText = on ? 'Stop Talking' : 'Start Talking';
         btn.style.background = on ? '#ef4444' : '#22c55e';
-        if (on) { st.innerText = '🎤 सुन रहा हूँ... बोलिए'; rec.start(); }
-        else { st.innerText = 'बंद किया गया'; rec.stop(); speechSynthesis.cancel(); }
+        if (on) {
+          startMic();
+        } else {
+          speaking = false;
+          st.innerText = 'बंद किया गया';
+          live.innerText = '';
+          try { rec.abort(); } catch(_) {}
+          speechSynthesis.cancel();
+        }
       };
 
       if (rec) {
         rec.onresult = async (e) => {
-          const text = e.results[0][0].transcript;
-          ch.innerHTML = '<b>आप:</b> ' + text + '<br>' + ch.innerHTML;
-          st.innerText = '🤔 सोच रहा हूँ...';
+          let finalTxt = '', interimTxt = '';
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            if (e.results[i].isFinal) finalTxt += e.results[i][0].transcript;
+            else interimTxt += e.results[i][0].transcript;
+          }
+          if (interimTxt) live.innerText = 'सुन रहा हूँ: ' + interimTxt;
+          if (!finalTxt.trim()) return;
+
+          live.innerText = '';
+          speaking = true;
+          try { rec.abort(); } catch(_) {}
+          ch.innerHTML = '<b>आप:</b> ' + finalTxt + '<br>' + ch.innerHTML;
+          st.innerText = '🤔 जवाब तैयार हो रहा है...';
+
           try {
-            const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text, history: hist}) });
+            const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: finalTxt, history: hist}) });
             const d = await r.json();
             if (d.error) throw new Error(d.error);
-            hist.push({role:'user',content:text},{role:'assistant',content:d.reply});
+            hist.push({role:'user',content:finalTxt},{role:'assistant',content:d.reply});
             ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
             st.innerText = '🔊 बोल रहा हूँ...';
             speakHindi(d.reply);
-          } catch (err) { st.innerText = 'Err: ' + err.message; }
+          } catch (err) {
+            speaking = false;
+            st.innerText = 'Err: ' + err.message;
+          }
         };
-        rec.onerror = () => { if (on) setTimeout(() => { try { rec.start(); } catch(_){} }, 500); };
+        rec.onend = () => { if (on && !speaking) setTimeout(startMic, 300); };
+        rec.onerror = () => { if (on && !speaking) setTimeout(startMic, 600); };
       }
     </script>
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('HINDI_VOICE_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('HINDI_VOICE_V2_READY'));
