@@ -81,7 +81,7 @@ app.post('/ask-stream', async (req, res) => {
         const { done, value } = await reader.read();
         if (done) break;
         sseBuf += decoder.decode(value, { stream: true });
-        const lines = sseBuf.split('\n');
+        const lines = sseBuf.split(String.fromCharCode(10));
         sseBuf = lines.pop() || '';
         for (const line of lines) {
           if (!line.startsWith('data: ')) continue;
@@ -251,7 +251,7 @@ app.get('/', (req, res) => {
               const { done, value } = await reader.read();
               if (done || myTurn !== turnId || !on) break;
               sseBuf += decoder.decode(value, { stream: true });
-              const lines = sseBuf.split('\n');
+              const lines = sseBuf.split(String.fromCharCode(10));
               sseBuf = lines.pop() || '';
               for (const line of lines) {
                 if (!line.startsWith('data: ')) continue;
