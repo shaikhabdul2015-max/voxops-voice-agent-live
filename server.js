@@ -1,25 +1,20 @@
 import express from 'express';
-import { AccessToken, AgentDispatchClient } from 'livekit-server-sdk';
+import { AccessToken } from 'livekit-server-sdk';
 
 const app = express();
 
 app.get('/token', async (req, res) => {
   try {
     if (!process.env.LIVEKIT_URL || !process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET) {
-      return res.status(500).json({ error: 'Render Environment Variables missing (LIVEKIT_URL/KEY/SECRET)' });
+      return res.status(500).json({ error: 'Missing LiveKit keys on Render' });
     }
     const room = 'voxops-' + Date.now();
     const at = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
       identity: 'user-' + Math.floor(Math.random() * 999)
     });
     at.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true });
-    const dispatch = new AgentDispatchClient(
-      process.env.LIVEKIT_URL.replace('wss://', 'https://'),
-      process.env.LIVEKIT_API_KEY,
-      process.env.LIVEKIT_API_SECRET
-    );
-    await dispatch.createDispatch(room, 'voxops-agent').catch(() => {});
-    res.json({ token: await at.toJwt(), url: process.env.LIVEKIT_URL, room });
+    const jwt = await at.toJwt();
+    res.json({ token: jwt, url: process.env.LIVEKIT_URL, room });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
