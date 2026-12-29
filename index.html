@@ -2,8 +2,8 @@
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v24</span></h2>
-  <div style="margin-bottom:10px"><button id="mInst" onclick="setMode(true)" style="padding:8px 16px;font-size:14px;border-radius:20px;border:none;font-weight:bold;background:#22c55e;color:#000;margin-right:6px">Instant (0.1s)</button><button id="mHd" onclick="setMode(false)" style="padding:8px 16px;font-size:14px;border-radius:20px;border:none;font-weight:bold;background:#1e293b;color:#fff">HD Swara</button></div><div style="margin-bottom:18px">
+  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v25</span></h2>
+  <div style="margin-bottom:10px"><button id="mInst" onclick="setMode(true)" style="padding:8px 16px;font-size:14px;border-radius:20px;border:none;font-weight:bold;background:#1e293b;color:#fff;margin-right:6px">Instant (0.1s)</button><button id="mHd" onclick="setMode(false)" style="padding:8px 16px;font-size:14px;border-radius:20px;border:none;font-weight:bold;background:#22c55e;color:#000">HD Swara</button></div><div style="margin-bottom:18px">
     <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">Hindi (Swara)</button>
     <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">English (Neerja)</button>
   </div>
@@ -14,7 +14,7 @@
 
   <script>
     const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
-    let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null, apiKey = '', instantMode = true;
+    let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null, apiKey = '', instantMode = false;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const rec = SR ? new SR() : null;
     if (rec) { rec.lang = 'hi-IN'; rec.interimResults = true; rec.continuous = false; }
