@@ -2,7 +2,7 @@
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v26</span></h2>
+  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v27</span></h2>
   <div style="margin-bottom:18px">
     <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">Hindi (Swara)</button>
     <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">English (Neerja)</button>
@@ -51,7 +51,11 @@
           aud.onerror = resolve;
           aud.play().catch(resolve);
         } else {
-          resolve();
+          const u = new SpeechSynthesisUtterance(fallbackText);
+          u.lang = lang === "en" ? "en-IN" : "hi-IN";
+          u.onend = resolve;
+          u.onerror = resolve;
+          speechSynthesis.speak(u);
         }
       });
     }
