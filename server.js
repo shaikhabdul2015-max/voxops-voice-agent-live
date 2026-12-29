@@ -119,7 +119,7 @@ app.get('/', (req, res) => {
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: sysPrompt }] },
                 contents,
-                generationConfig: { maxOutputTokens: 350, temperature: 0.7 }
+                generationConfig: { maxOutputTokens: 1200, temperature: 0.7 }
               })
             });
             const gd = await gr.json();
