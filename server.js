@@ -13,30 +13,47 @@ app.get('/token', async (req, res) => {
 });
 
 app.get('/', (req, res) => {
-  res.send(`<!DOCTYPE html><html><body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:30px">
+  res.send(`<!DOCTYPE html>
+<html>
+<head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:30px">
   <h2>🎙️ VoxOps Live Voice Agent</h2>
   <p style="color:#38bdf8">Powered by LiveKit + Moss Inference</p>
-  <button id="btn" onclick="start()" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
+  <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold;cursor:pointer">Start Talking</button>
   <div id="status" style="margin-top:20px;color:#94a3b8">Tap button to connect</div>
-  <div id="chat" style="margin-top:25px;text-align:left;max-width:500px;margin-inline:auto;background:#1e293b;padding:20px;border-radius:12px;min-height:120px"></div>
+  <div id="chat" style="margin-top:20px;background:#1e293b;padding:15px;border-radius:10px;min-height:80px;text-align:left"></div>
   <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
   <script>
-  async function start(){ try { try {
-    const st = document.getElementById('status');
-    st.innerText = 'Connecting to LiveKit...';
-    const { token, url } = await (await fetch('/token')).json();
-    const room = new LivekitClient.Room();
-    room.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
-      if (track.kind === 'audio') { document.body.appendChild(track.attach()); st.innerText = '🔊 Agent Connected & Speaking!'; }
+    document.getElementById('btn').addEventListener('click', async () => {
+      const st = document.getElementById('status');
+      try {
+        st.innerText = 'Connecting to LiveKit...';
+        const res = await fetch('/token');
+        const data = await res.json();
+        if (!data.token) throw new Error(data.error || 'Token not received');
+        const LK = window.LivekitClient || window.livekit;
+        if (!LK) throw new Error('LiveKit SDK failed to load');
+        const room = new LK.Room();
+        room.on(LK.RoomEvent.TrackSubscribed, (track) => {
+          if (track.kind === 'audio') {
+            document.body.appendChild(track.attach());
+            st.innerText = '🔊 Agent Connected & Speaking!';
+          }
+        });
+        room.on(LK.RoomEvent.TranscriptionReceived, (segs, p) => {
+          const txt = segs.map(s => s.text).join(' ');
+          if (txt) document.getElementById('chat').innerHTML = '<b>' + (p && p.isLocal ? 'You' : 'VoxOps') + ':</b> ' + txt + '<br>' + document.getElementById('chat').innerHTML;
+        });
+        await room.connect(data.url, data.token);
+        await room.localParticipant.setMicrophoneEnabled(true);
+        st.innerText = '🎤 Mic Live! Speak now...';
+      } catch (e) {
+        st.innerText = 'Error: ' + e.message;
+      }
     });
-    room.on(LivekitClient.RoomEvent.TranscriptionReceived, (segs, p) => {
-      const txt = segs.map(s=>s.text).join(' ');
-      if(txt) document.getElementById('chat').innerHTML = '<b>'+(p?.isLocal?'You':'VoxOps')+':</b> '+txt+'<br>' + document.getElementById('chat').innerHTML;
-    });
-    await room.connect(url, token);
-    await room.localParticipant.setMicrophoneEnabled(true);
-    st.innerText = '🎤 Mic Live! Speak now...';
-  }
-  } catch(e) { document.getElementById('status').innerText = 'Err: ' + e.message; } </script></body></html>`);
+  </script>
+</body>
+</html>`);
 });
+
 app.listen(process.env.PORT || 8080, () => console.log('WEB_UI_READY_8080'));
