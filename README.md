@@ -2,7 +2,7 @@
 
 A real-time, natural-sounding **Bilingual AI Voice Assistant** (Hindi & English) built with **Node.js**, **Express 5**, **Google Gemini 3.5 Flash-Lite**, and **Neural Text-to-Speech** (`Swara` & `Neerja`). Engineered with a parallel audio pre-fetching pipeline (`v19`) for gapless, human-like conversations and 10-minute multi-chapter narrations.
 
-🌐 **Live App Demo:** [https://voxops-voice-agent-live.vercel.app](https://voxops-voice-agent-live.vercel.app)
+🌐 **Live App Demo:** [https://voxops-voice-agent-live-5jzs.vercel.app](https://voxops-voice-agent-live-5jzs.vercel.app)
 
 ---
 
