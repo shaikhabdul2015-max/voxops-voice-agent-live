@@ -2,7 +2,7 @@
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v27</span></h2>
+  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v28</span></h2>
   <div style="margin-bottom:18px">
     <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">Hindi (Swara)</button>
     <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">English (Neerja)</button>
@@ -134,11 +134,11 @@
 
             const sysPrompt = reqLang === 'en'
               ? (isLong
-                  ? 'You are VoxOps, a warm female storyteller. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration. Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Continue seamlessly without repeating. No headings or emojis.'
-                  : 'You are VoxOps, a warm female voice assistant. Reply ONLY in clear English in 2 to 3 complete sentences. No emojis.')
+                  ? 'Never introduce yourself or say the word VoxOps. Start directly with the answer or story. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration. Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Continue seamlessly without repeating. No headings or emojis.'
+                  : 'Never introduce yourself or say the word VoxOps. Start directly with the answer or story. Reply ONLY in clear English in 2 to 3 complete sentences. No emojis.')
               : (isLong
-                  ? 'You are VoxOps, a skilled female Hindi storyteller. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration in pure, natural Hindi (Devanagari script). Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Use feminine verbs for yourself and respectful masculine/neutral address for the user. Continue seamlessly without repeating. No headings or emojis.'
-                  : 'You are VoxOps, a warm female Hindi voice assistant. Reply ONLY in pure, natural Hindi (Devanagari script) in 2 to 3 complete sentences. Use feminine verbs for yourself and respectful masculine/neutral address for the user. No emojis.');
+                  ? 'Never introduce yourself or say the word VoxOps. Start directly with the answer or story. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration in pure, natural Hindi (Devanagari script). Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Use feminine verbs for yourself and respectful masculine/neutral address for the user. Continue seamlessly without repeating. No headings or emojis.'
+                  : 'Never introduce yourself or say the word VoxOps. Start directly with the answer or story. Reply ONLY in pure, natural Hindi (Devanagari script) in 2 to 3 complete sentences. Use feminine verbs for yourself and respectful masculine/neutral address for the user. No emojis.');
 
             const promptText = isLong
               ? (chIdx === 1
@@ -189,7 +189,7 @@
             const sentences = partReply.match(/[^\u0964.!?]+[\u0964.!?]*/g) || [partReply];
             const chunks = [];
             for (let i = 0; i < sentences.length; ) {
-              const step = isLong ? 12 : 50;
+              const step = (chIdx === 1 && i === 0) ? 1 : (isLong ? 6 : 12);
               const c = sentences.slice(i, i + step).join(" ").trim();
               if (c) chunks.push(c);
               i += step;
