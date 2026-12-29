@@ -3,7 +3,29 @@
   "version": "1.0.0",
   "type": "module",
   "dependencies": {
-    "express": "^5.1.0",
-    "node-edge-tts": "^1.2.10"
-  }
+    "@livekit/agents": "^1.12.1",
+    "@livekit/agents-plugin-openai": "^1.12.1",
+    "@livekit/agents-plugin-silero": "^1.12.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.21.0",
+    "msedge-tts": "^2.1.1",
+    "node-edge-tts": "^1.2.10",
+    "zod": "^4.6.7"
+  },
+  "description": "A real-time, natural-sounding **Bilingual AI Voice Assistant** (Hindi & English) built with **Node.js**, **Express 5**, **Google Gemini 3.5 Flash-Lite**, and **Neural Text-to-Speech** (`Swara` & `Neerja`). Engineered with a parallel audio pre-fetching pipeline (`v19`) for gapless, human-like conversations and 10-minute multi-chapter narrations.",
+  "main": "agent.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shaikhabdul2015-max/voxops-voice-agent-live.git"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/shaikhabdul2015-max/voxops-voice-agent-live/issues"
+  },
+  "homepage": "https://github.com/shaikhabdul2015-max/voxops-voice-agent-live#readme"
 }
