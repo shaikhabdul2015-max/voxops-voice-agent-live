@@ -9,28 +9,20 @@ app.use(express.json());
 
 let cachedModel = null;
 
-async function getFastModel(key) {
+async function getBestModel(key) {
   if (cachedModel) return cachedModel;
   try {
     const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
     const mData = await mRes.json();
     const list = mData.data || [];
-    const preferred = list.find(m => /llama-4-scout|llama-3\.3-70b|llama-3\.1-8b|gemma2/i.test(m.id))
-      || list.find(m => /llama|gemma/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id))
-      || list.find(m => !/whisper|orpheus|tts|guard|vision|embed|moderation/i.test(m.id));
+    // Pick top-tier large models that speak natural, accurate Hindi & English
+    const preferred = list.find(m => /llama-3\.3-70b-versatile/i.test(m.id))
+      || list.find(m => /gpt-oss-120b/i.test(m.id))
+      || list.find(m => /llama-3\.1-70b|qwen-qwq|gemma2-9b/i.test(m.id))
+      || list.find(m => /70b|120b/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id));
     if (preferred) cachedModel = preferred.id;
   } catch (_) {}
-  return cachedModel || 'meta-llama/llama-4-scout-17b-16e-instruct';
-}
-
-async function synthChunk(text, lang) {
-  const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
-  const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
-  const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.mp3');
-  await tts.ttsPromise(text, tmpFile);
-  const b64 = fs.readFileSync(tmpFile).toString('base64');
-  fs.unlinkSync(tmpFile);
-  return b64;
+  return cachedModel || 'llama-3.3-70b-versatile';
 }
 
 app.post('/ask', async (req, res) => {
@@ -39,17 +31,18 @@ app.post('/ask', async (req, res) => {
     const key = process.env.GROQ_API_KEY;
     if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing' });
 
-    const model = await getFastModel(key);
+    const model = await getBestModel(key);
     const sysPrompt = lang === 'en'
-      ? 'You are VoxOps Voice AI. Speak ONLY in pure, natural English from the very first word. Never use Hindi words. For normal questions give a clear 2 sentence answer. If asked for a story or joke, always tell the COMPLETE story with a proper ending or complete joke with its full punchline (around 5 to 7 sentences). No emojis.'
-      : 'तुम वॉक्सऑप्स वॉइस एआई हो। पहली लाइन से अंत तक केवल शुद्ध और सरल हिंदी (देवनागरी लिपि) में ही बोलो। एक भी अंग्रेजी शब्द मत बोलो। सामान्य सवालों के छोटे जवाब दो। यदि कोई कहानी या चुटकुला पूछे, तो हमेशा पूरी कहानी (अंत के संदेश सहित) या पूरा मजेदार चुटकुला (पंचलाइन सहित) 5 से 7 वाक्यों में पूरा सुनाओ। कोई इमोजी मत लगाओ।';
+      ? 'You are VoxOps, a warm and intelligent human-like voice assistant. Speak ONLY in clear, natural English. Give concise answers for normal questions, and if asked for a joke or story, always tell the complete story or joke with its full ending/punchline in 4 to 6 smooth sentences. Do not use emojis or special symbols.'
+      : 'तुम वॉक्सऑप्स हो, एक समझदार और विनम्र हिंदी सहायक। हमेशा स्वाभाविक, शुद्ध और सरल बोलचाल की हिंदी (देवनागरी लिपि) में ही जवाब दो। सामान्य सवालों के स्पष्ट और छोटे जवाब दो। यदि कोई कहानी या चुटकुला पूछे, तो हमेशा पूरी कहानी (अंत के संदेश सहित) या पूरा मज़ेदार चुटकुला (पंचलाइन सहित) 4 से 6 वाक्यों में पूरा सुनाओ। कोई इमोजी या विशेष चिह्न मत लगाओ।';
 
     const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        max_tokens: 900,
+        temperature: 0.6,
+        max_tokens: 1000,
         messages: [
           { role: 'system', content: sysPrompt },
           ...history.slice(-4),
@@ -63,23 +56,18 @@ app.post('/ask', async (req, res) => {
     const raw = msg?.content || msg?.reasoning || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।');
     const reply = raw.replace(/[*#_~]/g, '').trim();
 
-    // Split reply into clean chunks of ~2 sentences each so long stories never cut off
-    const sentences = reply.match(/[^।.!?]+[।.!?]*/g) || [reply];
-    const groups = [];
-    for (let i = 0; i < sentences.length; i += 2) {
-      const part = sentences.slice(i, i + 2).join(' ').trim();
-      if (part) groups.push(part);
-    }
+    // Synthesize ONE single continuous MP3 so there is zero gap or stuttering
+    let audio = null;
+    try {
+      const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
+      const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
+      const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.mp3');
+      await tts.ttsPromise(reply, tmpFile);
+      audio = fs.readFileSync(tmpFile).toString('base64');
+      fs.unlinkSync(tmpFile);
+    } catch (_) {}
 
-    const audioList = [];
-    for (const part of groups) {
-      try {
-        const b64 = await synthChunk(part, lang);
-        if (b64) audioList.push(b64);
-      } catch (_) {}
-    }
-
-    res.json({ reply, audioList });
+    res.json({ reply, audio });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
@@ -148,18 +136,6 @@ app.get('/', (req, res) => {
         if (on) setTimeout(startMic, 250);
       }
 
-      function playSingleMp3(b64, myTurn) {
-        return new Promise((resolve) => {
-          if (myTurn !== turnId || !on) return resolve();
-          const aud = new Audio('data:audio/mp3;base64,' + b64);
-          currentAudio = aud;
-          aud.volume = 1.0;
-          aud.onended = resolve;
-          aud.onerror = resolve;
-          aud.play().catch(resolve);
-        });
-      }
-
       btn.onclick = () => {
         if (!rec) return st.innerText = 'Please use Chrome browser';
         on = !on;
@@ -206,12 +182,13 @@ app.get('/', (req, res) => {
             ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
             st.innerText = reqLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
 
-            if (d.audioList && d.audioList.length > 0) {
-              for (const clip of d.audioList) {
-                if (myTurn !== turnId || !on) break;
-                await playSingleMp3(clip, myTurn);
-              }
-              finishSpeaking(myTurn);
+            if (d.audio) {
+              const aud = new Audio('data:audio/mp3;base64,' + d.audio);
+              currentAudio = aud;
+              aud.volume = 1.0;
+              aud.onended = () => finishSpeaking(myTurn);
+              aud.onerror = () => finishSpeaking(myTurn);
+              await aud.play();
             } else {
               const u = new SpeechSynthesisUtterance(d.reply);
               u.lang = reqLang === 'en' ? 'en-IN' : 'hi-IN';
@@ -232,4 +209,4 @@ app.get('/', (req, res) => {
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('COMPLETE_V9_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('PERFECT_V10_READY'));
