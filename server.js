@@ -15,7 +15,6 @@ async function getFastModel(key) {
     const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
     const mData = await mRes.json();
     const list = mData.data || [];
-    // Prefer fast direct models (avoid slow reasoning models)
     const preferred = list.find(m => /llama-4-scout|llama-3\.3-70b|gemma2-9b|llama3-8b/i.test(m.id))
       || list.find(m => /llama|gemma/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id))
       || list.find(m => !/whisper|orpheus|tts|guard|vision|embed|moderation/i.test(m.id));
@@ -32,8 +31,8 @@ app.post('/ask', async (req, res) => {
 
     const model = await getFastModel(key);
     const sysPrompt = lang === 'en'
-      ? 'You are VoxOps Voice AI. Reply ONLY in warm, natural English. Keep normal answers crisp (2 sentences), and if asked for a joke or story, tell the complete short joke with punchline (under 60 words). No emojis.'
-      : 'Tum VoxOps Voice AI ho. Hamesha shuddh aur natural Hindi (Devanagari) mein jawab do. Samanya sawalon ke chhote jawab do, aur chutkula ya kahani puchne par poora chhota chutkula punchline ke saath (60 shabdon ke andar) sunao. Koi emoji mat lagao.';
+      ? 'You are VoxOps Voice AI. Speak ONLY in pure, natural English from the very first word. Never use Hindi words. Keep normal replies to 2 crisp sentences, and if asked for a joke or story, tell the complete short joke with punchline. No emojis.'
+      : 'तुम वॉक्सऑप्स वॉइस एआई हो। पहली लाइन से अंत तक केवल शुद्ध और सरल हिंदी (देवनागरी लिपि) में ही बोलो। एक भी अंग्रेजी शब्द का प्रयोग मत करो। सामान्य सवालों के छोटे जवाब दो, और चुटकुला या कहानी पूछने पर पूरा मजेदार चुटकुला सुनाओ। कोई इमोजी मत लगाओ।';
 
     const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -50,7 +49,7 @@ app.post('/ask', async (req, res) => {
     });
     const d1 = await r1.json();
     if (d1.error) cachedModel = null;
-    const reply = (d1.choices?.[0]?.message?.content || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।')).replace(/[*#_~]/g, '');
+    const reply = (d1.choices?.[0]?.message?.content || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।')).replace(/[*#_~]/g, '').trim();
 
     let audio = null;
     try {
@@ -79,10 +78,9 @@ app.get('/', (req, res) => {
     <div id="st" style="margin-top:15px;color:#38bdf8;font-weight:bold">Tap button to talk</div>
     <div id="live" style="margin-top:8px;color:#94a3b8;font-size:14px;min-height:20px"></div>
     <div id="ch" style="margin-top:15px;background:#1e293b;padding:15px;border-radius:10px;min-height:120px;text-align:left;line-height:1.6"></div>
-    <audio id="player" playsinline></audio>
     <script>
-      const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch'), player = document.getElementById('player');
-      let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0;
+      const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
+      let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const rec = SR ? new SR() : null;
       if (rec) {
@@ -93,9 +91,10 @@ app.get('/', (req, res) => {
 
       function stopAllAudio() {
         turnId++;
-        player.pause();
-        player.removeAttribute('src');
-        player.load();
+        if (currentAudio) {
+          try { currentAudio.pause(); currentAudio.src = ''; } catch(_) {}
+          currentAudio = null;
+        }
         speechSynthesis.cancel();
       }
 
@@ -139,7 +138,6 @@ app.get('/', (req, res) => {
         stopAllAudio();
         speaking = false;
         if (on) {
-          player.play().catch(()=>{});
           startMic();
         } else {
           st.innerText = 'Stopped';
@@ -179,11 +177,12 @@ app.get('/', (req, res) => {
             st.innerText = reqLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
 
             if (d.audio) {
-              player.src = 'data:audio/mp3;base64,' + d.audio;
-              player.volume = 1.0;
-              player.onended = () => finishSpeaking(myTurn);
-              player.onerror = () => finishSpeaking(myTurn);
-              await player.play();
+              const aud = new Audio('data:audio/mp3;base64,' + d.audio);
+              currentAudio = aud;
+              aud.volume = 1.0;
+              aud.onended = () => finishSpeaking(myTurn);
+              aud.onerror = () => finishSpeaking(myTurn);
+              await aud.play();
             } else {
               const u = new SpeechSynthesisUtterance(d.reply);
               u.lang = reqLang === 'en' ? 'en-IN' : 'hi-IN';
@@ -204,4 +203,4 @@ app.get('/', (req, res) => {
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('CLEAN_V7_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('PURE_LANG_V8_READY'));
