@@ -1,133 +1,167 @@
-<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-  <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-    <h2>🎙️ VoxOps Smooth Human AI</h2>
-    <div style="margin-bottom:18px">
-      <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi (Swara)</button>
-      <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English (Neerja)</button>
-    </div>
-    <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
-    <div id="st" style="margin-top:15px;color:#38bdf8;font-weight:bold">Tap button to talk</div>
-    <div id="live" style="margin-top:8px;color:#94a3b8;font-size:14px;min-height:20px"></div>
-    <div id="ch" style="margin-top:15px;background:#1e293b;padding:15px;border-radius:10px;min-height:120px;text-align:left;line-height:1.6"></div>
-    <script>
-      const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
-      let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null, apiKey = '';
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const rec = SR ? new SR() : null;
-      if (rec) { rec.lang = 'hi-IN'; rec.interimResults = true; rec.continuous = false; }
+<!DOCTYPE html>
+<html>
+<head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
+  <h2>🎙️ VoxOps Smooth Human AI</h2>
+  <div style="margin-bottom:18px">
+    <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi (Swara)</button>
+    <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English (Neerja)</button>
+  </div>
+  <button id="btn" style="padding:18px 36px;font-size:20px;border-radius:50px;background:#22c55e;color:#000;border:none;font-weight:bold">Start Talking</button>
+  <div id="st" style="margin-top:15px;color:#38bdf8;font-weight:bold">Tap button to talk</div>
+  <div id="live" style="margin-top:8px;color:#94a3b8;font-size:14px;min-height:20px"></div>
+  <div id="ch" style="margin-top:15px;background:#1e293b;padding:15px;border-radius:10px;min-height:120px;max-height:55vh;overflow-y:auto;text-align:left;line-height:1.6"></div>
 
-      fetch('/cfg').then(r => r.json()).then(d => { apiKey = d.k; }).catch(() => {});
+  <script>
+    const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch');
+    let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0, currentAudio = null, apiKey = '';
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const rec = SR ? new SR() : null;
+    if (rec) { rec.lang = 'hi-IN'; rec.interimResults = true; rec.continuous = false; }
 
-      function stopAllAudio() {
-        turnId++;
-        if (currentAudio) { try { currentAudio.pause(); currentAudio.src = ''; } catch(_) {} currentAudio = null; }
-        speechSynthesis.cancel();
-      }
+    fetch('/api/cfg').then(r => r.json()).then(d => { apiKey = d.k; }).catch(() => {});
 
-      window.setLang = (l) => {
-        stopAllAudio(); speaking = false; hist = []; curLang = l;
-        document.getElementById('lHi').style.background = l === 'hi' ? '#38bdf8' : '#1e293b';
-        document.getElementById('lHi').style.color = l === 'hi' ? '#000' : '#fff';
-        document.getElementById('lEn').style.background = l === 'en' ? '#38bdf8' : '#1e293b';
-        document.getElementById('lEn').style.color = l === 'en' ? '#000' : '#fff';
-        if (rec) { rec.lang = l === 'en' ? 'en-IN' : 'hi-IN'; try { rec.abort(); } catch(_){} if (on) setTimeout(startMic, 120); }
-      };
+    function stopAllAudio() {
+      turnId++;
+      if (currentAudio) { try { currentAudio.pause(); currentAudio.src = ''; } catch(_) {} currentAudio = null; }
+      speechSynthesis.cancel();
+    }
 
-      function startMic() {
-        if (!on || speaking || !rec) return;
-        try { rec.lang = curLang === 'en' ? 'en-IN' : 'hi-IN'; rec.start(); st.innerText = curLang === 'en' ? '🎤 Listening (English)...' : '🎤 सुन रहा हूँ (Hindi)...'; } catch (_) {}
-      }
+    window.setLang = (l) => {
+      stopAllAudio(); speaking = false; hist = []; curLang = l;
+      document.getElementById('lHi').style.background = l === 'hi' ? '#38bdf8' : '#1e293b';
+      document.getElementById('lHi').style.color = l === 'hi' ? '#000' : '#fff';
+      document.getElementById('lEn').style.background = l === 'en' ? '#38bdf8' : '#1e293b';
+      document.getElementById('lEn').style.color = l === 'en' ? '#000' : '#fff';
+      if (rec) { rec.lang = l === 'en' ? 'en-IN' : 'hi-IN'; try { rec.abort(); } catch(_){} if (on) setTimeout(startMic, 120); }
+    };
 
-      function finishSpeaking(myTurn) {
-        if (myTurn !== turnId) return;
-        speaking = false; live.innerText = '';
-        if (on) setTimeout(startMic, 200);
-      }
+    function startMic() {
+      if (!on || speaking || !rec) return;
+      try { rec.lang = curLang === 'en' ? 'en-IN' : 'hi-IN'; rec.start(); st.innerText = curLang === 'en' ? '🎤 Listening (English)...' : '🎤 सुन रहा हूँ (Hindi)...'; } catch (_) {}
+    }
 
-      btn.onclick = async () => {
-        if (!rec) return st.innerText = 'Please use Chrome browser';
-        if (!apiKey) {
-          try { const d = await (await fetch('/cfg')).json(); apiKey = d.k; } catch(_) {}
+    function finishSpeaking(myTurn) {
+      if (myTurn !== turnId) return;
+      speaking = false; live.innerText = '';
+      if (on) setTimeout(startMic, 200);
+    }
+
+    function playClip(b64, fallbackText, lang, myTurn) {
+      return new Promise((resolve) => {
+        if (myTurn !== turnId || !on) return resolve();
+        if (b64) {
+          const aud = new Audio('data:audio/mp3;base64,' + b64);
+          currentAudio = aud; aud.volume = 1.0;
+          aud.onended = resolve;
+          aud.onerror = resolve;
+          aud.play().catch(resolve);
+        } else {
+          const u = new SpeechSynthesisUtterance(fallbackText);
+          u.lang = lang === 'en' ? 'en-IN' : 'hi-IN';
+          u.onend = resolve;
+          u.onerror = resolve;
+          speechSynthesis.speak(u);
         }
-        on = !on;
-        btn.innerText = on ? 'Stop Talking' : 'Start Talking';
-        btn.style.background = on ? '#ef4444' : '#22c55e';
-        stopAllAudio(); speaking = false;
-        if (on) { startMic(); } else { st.innerText = 'Stopped'; live.innerText = ''; try { rec.abort(); } catch(_) {} }
-      };
+      });
+    }
 
-      if (rec) {
-        rec.onresult = async (e) => {
-          let finalTxt = '', interimTxt = '';
-          for (let i = e.resultIndex; i < e.results.length; i++) {
-            if (e.results[i].isFinal) finalTxt += e.results[i][0].transcript;
-            else interimTxt += e.results[i][0].transcript;
-          }
-          if (interimTxt) live.innerText = interimTxt;
-          if (!finalTxt.trim()) return;
+    async function fetchChunkAudio(text, lang) {
+      try {
+        const tr = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, lang })
+        });
+        const td = await tr.json();
+        return td.audio || null;
+      } catch (_) { return null; }
+    }
 
-          live.innerText = ''; stopAllAudio();
-          const myTurn = turnId, reqLang = curLang;
-          speaking = true;
-          try { rec.abort(); } catch(_) {}
-
-          ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
-          st.innerText = reqLang === 'en' ? '⚡ Replying...' : '⚡ जवाब तैयार हो रहा है...';
-
-          const sysPrompt = reqLang === 'en'
-            ? 'You are VoxOps, a warm human voice assistant. Reply ONLY in clear, natural English. Give concise 2-sentence answers for normal questions, and if asked for a story or joke, tell the complete short story or joke in 4 crisp sentences. No emojis or symbols.'
-            : 'You are VoxOps (वॉक्सऑप्स), a warm female Hindi voice assistant. Always use feminine Hindi grammar and verbs (like बताती हूँ, करती हूँ, सकती हूँ, मेरी) because your voice is female. Reply ONLY in pure, natural Hindi (Devanagari script). Give concise 2-sentence answers for normal questions, and if asked for a story or joke, tell the complete short story or joke in 4 crisp sentences in Hindi. No emojis or symbols.';
-
-          try {
-            const contents = [
-              ...hist.slice(-4).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-              { role: 'user', parts: [{ text: finalTxt }] }
-            ];
-            // Direct fast call to Gemini from phone
-            const gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + apiKey, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: sysPrompt }] },
-                contents,
-                generationConfig: { maxOutputTokens: 1200, temperature: 0.7 }
-              })
-            });
-            const gd = await gr.json();
-            if (myTurn !== turnId || !on) return;
-            const reply = (gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || 'Please try again.').replace(/[*#_~]/g, '').trim();
-
-            hist.push({role:'user',content:finalTxt},{role:'assistant',content:reply});
-            ch.innerHTML = '<b>VoxOps:</b> ' + reply + '<br>' + ch.innerHTML;
-
-            // Single continuous HD MP3 for zero stuttering
-            const tr = await fetch('/tts', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text: reply, lang: reqLang })
-            });
-            const td = await tr.json();
-            if (myTurn !== turnId || !on) return;
-
-            st.innerText = reqLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
-            if (td.audio) {
-              const aud = new Audio('data:audio/mp3;base64,' + td.audio);
-              currentAudio = aud; aud.volume = 1.0;
-              aud.onended = () => finishSpeaking(myTurn);
-              aud.onerror = () => finishSpeaking(myTurn);
-              await aud.play();
-            } else {
-              const u = new SpeechSynthesisUtterance(reply);
-              u.lang = reqLang === 'en' ? 'en-IN' : 'hi-IN';
-              u.onend = () => finishSpeaking(myTurn);
-              speechSynthesis.speak(u);
-            }
-          } catch (err) {
-            if (myTurn === turnId) { speaking = false; st.innerText = 'Err: ' + err.message; }
-          }
-        };
-        rec.onend = () => { if (on && !speaking) setTimeout(startMic, 150); };
-        rec.onerror = () => { if (on && !speaking) setTimeout(startMic, 300); };
+    btn.onclick = async () => {
+      if (!rec) return st.innerText = 'Please use Chrome browser';
+      if (!apiKey) {
+        try { const d = await (await fetch('/api/cfg')).json(); apiKey = d.k; } catch(_) {}
       }
-    </script>
-  </body></html>
+      on = !on;
+      btn.innerText = on ? 'Stop Talking' : 'Start Talking';
+      btn.style.background = on ? '#ef4444' : '#22c55e';
+      stopAllAudio(); speaking = false;
+      if (on) { startMic(); } else { st.innerText = 'Stopped'; live.innerText = ''; try { rec.abort(); } catch(_) {} }
+    };
+
+    if (rec) {
+      rec.onresult = async (e) => {
+        let finalTxt = '', interimTxt = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) finalTxt += e.results[i][0].transcript;
+          else interimTxt += e.results[i][0].transcript;
+        }
+        if (interimTxt) live.innerText = interimTxt;
+        if (!finalTxt.trim()) return;
+
+        live.innerText = ''; stopAllAudio();
+        const myTurn = turnId, reqLang = curLang;
+        speaking = true;
+        try { rec.abort(); } catch(_) {}
+
+        ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
+        st.innerText = reqLang === 'en' ? '⚡ Replying...' : '⚡ जवाब तैयार हो रहा है...';
+
+        const sysPrompt = reqLang === 'en'
+          ? 'You are VoxOps, a warm female human voice assistant. Reply ONLY in clear, natural English. For normal questions give a complete 2-to-3 sentence answer. If the user asks for a long story or a 10-minute story, write a richly detailed, engaging, complete story of around 1,300 to 1,500 words across 12 to 15 paragraphs with characters, dialogue, twists, and a satisfying moral ending so it takes about 10 minutes to narrate. Never cut off mid-sentence. No emojis or markdown symbols.'
+          : 'You are VoxOps (वॉक्सऑप्स), a warm female Hindi voice assistant. Always use feminine Hindi grammar and verbs (like बताती हूँ, करती हूँ, सकती हूँ, मेरी) because your voice is female. Reply ONLY in pure, natural Hindi (Devanagari script). For normal questions give a complete 2-to-3 sentence answer. If the user asks for a long story or a 10-minute story (10 मिनट की कहानी), write a richly detailed, engaging, complete Hindi story of around 1,300 to 1,500 words across 12 to 15 paragraphs with characters, dialogue, suspense, and a complete moral ending so it takes about 10 minutes to narrate. Never cut off mid-sentence. No emojis or markdown symbols.';
+
+        try {
+          const contents = [
+            ...hist.slice(-4).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+            { role: 'user', parts: [{ text: finalTxt }] }
+          ];
+          const gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + apiKey, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sysPrompt }] },
+              contents,
+              generationConfig: { maxOutputTokens: 6000, temperature: 0.75 }
+            })
+          });
+          const gd = await gr.json();
+          if (myTurn !== turnId || !on) return;
+          const reply = (gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || 'Please try again.').replace(/[*#_~]/g, '').trim();
+
+          hist.push({role:'user',content:finalTxt},{role:'assistant',content:reply.slice(0, 600)});
+          ch.innerHTML = '<b>VoxOps:</b> ' + reply.replace(/\n+/g, '<br><br>') + '<hr>' + ch.innerHTML;
+
+          // Split into 3-sentence chunks (~60-80 words each) & pre-fetch next chunk while speaking current one
+          const sentences = reply.match(/[^।.!?]+[।.!?]*/g) || [reply];
+          const chunks = [];
+          for (let i = 0; i < sentences.length; i += 3) {
+            const c = sentences.slice(i, i + 3).join(' ').trim();
+            if (c) chunks.push(c);
+          }
+
+          let nextAudioPromise = chunks.length > 0 ? fetchChunkAudio(chunks[0], reqLang) : Promise.resolve(null);
+
+          for (let i = 0; i < chunks.length; i++) {
+            if (myTurn !== turnId || !on) break;
+            const currentAudioB64 = await nextAudioPromise;
+            // Pre-fetch next chunk in background while current plays
+            if (i + 1 < chunks.length) {
+              nextAudioPromise = fetchChunkAudio(chunks[i + 1], reqLang);
+            }
+            if (myTurn !== turnId || !on) break;
+            st.innerText = (reqLang === 'en' ? '🔊 Speaking' : '🔊 बोल रही हूँ') + (chunks.length > 2 ? ' (' + (i + 1) + '/' + chunks.length + ')...' : '...');
+            await playClip(currentAudioB64, chunks[i], reqLang, myTurn);
+          }
+          finishSpeaking(myTurn);
+        } catch (err) {
+          if (myTurn === turnId) { speaking = false; st.innerText = 'Err: ' + err.message; }
+        }
+      };
+      rec.onend = () => { if (on && !speaking) setTimeout(startMic, 150); };
+      rec.onerror = () => { if (on && !speaking) setTimeout(startMic, 300); };
+    }
+  </script>
+</body>
+</html>
