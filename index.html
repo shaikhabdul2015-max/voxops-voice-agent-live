@@ -2,7 +2,7 @@
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v36</span></h2>
+  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v37</span></h2>
   <div style="margin-bottom:18px">
     <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">Hindi (Swara)</button>
     <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">English (Neerja)</button>
@@ -162,7 +162,7 @@
                 body: JSON.stringify({
                   systemInstruction: { parts: [{ text: sysPrompt }] },
                   contents,
-                  generationConfig: { maxOutputTokens: (isLong && chIdx > 1) ? 1100 : 220, temperature: 0.7 }
+                  generationConfig: { maxOutputTokens: (isLong && chIdx > 1) ? 900 : 160, temperature: 0.7 }
                 })
               });
               gd = await gr.json();
@@ -190,7 +190,7 @@
             const sentences = partReply.match(/[^\u0964.!?]+[\u0964.!?]*/g) || [partReply];
             const chunks = [];
             for (let i = 0; i < sentences.length; ) {
-              const step = chIdx === 1 ? 4 : 8;
+              const step = 999;
               const c = sentences.slice(i, i + step).join(" ").trim();
               if (c) chunks.push(c);
               i += step;
