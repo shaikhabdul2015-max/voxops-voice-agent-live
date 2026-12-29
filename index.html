@@ -2,7 +2,7 @@
 <html>
 <head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v28</span></h2>
+  <h2>VoxOps Non-Stop Human AI <span style="font-size:12px;color:#22c55e">v29</span></h2>
   <div style="margin-bottom:18px">
     <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">Hindi (Swara)</button>
     <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">English (Neerja)</button>
@@ -134,11 +134,11 @@
 
             const sysPrompt = reqLang === 'en'
               ? (isLong
-                  ? 'Never introduce yourself or say the word VoxOps. Start directly with the answer or story. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration. Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Continue seamlessly without repeating. No headings or emojis.'
-                  : 'Never introduce yourself or say the word VoxOps. Start directly with the answer or story. Reply ONLY in clear English in 2 to 3 complete sentences. No emojis.')
+                  ? 'Never introduce yourself or say the word VoxOps. Start immediately with a very short 4-word opening sentence, then continue smoothly. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration. Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Continue seamlessly without repeating. No headings or emojis.'
+                  : 'Never introduce yourself or say the word VoxOps. Start immediately with a very short 4-word opening sentence, then continue smoothly. Reply ONLY in clear English in 2 to 3 complete sentences. No emojis.')
               : (isLong
-                  ? 'Never introduce yourself or say the word VoxOps. Start directly with the answer or story. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration in pure, natural Hindi (Devanagari script). Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Use feminine verbs for yourself and respectful masculine/neutral address for the user. Continue seamlessly without repeating. No headings or emojis.'
-                  : 'Never introduce yourself or say the word VoxOps. Start directly with the answer or story. Reply ONLY in pure, natural Hindi (Devanagari script) in 2 to 3 complete sentences. Use feminine verbs for yourself and respectful masculine/neutral address for the user. No emojis.');
+                  ? 'Never introduce yourself or say the word VoxOps. Start immediately with a very short 4-word opening sentence, then continue smoothly. Write Chapter ' + chIdx + ' of 5 of a deeply detailed 10-minute narration in pure, natural Hindi (Devanagari script). Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters last 10 minutes. Use feminine verbs for yourself and respectful masculine/neutral address for the user. Continue seamlessly without repeating. No headings or emojis.'
+                  : 'Never introduce yourself or say the word VoxOps. Start immediately with a very short 4-word opening sentence, then continue smoothly. Reply ONLY in pure, natural Hindi (Devanagari script) in 2 to 3 complete sentences. Use feminine verbs for yourself and respectful masculine/neutral address for the user. No emojis.');
 
             const promptText = isLong
               ? (chIdx === 1
@@ -161,7 +161,7 @@
                 body: JSON.stringify({
                   systemInstruction: { parts: [{ text: sysPrompt }] },
                   contents,
-                  generationConfig: { maxOutputTokens: 1500, temperature: 0.75 }
+                  generationConfig: { maxOutputTokens: isLong ? 1200 : 250, temperature: 0.7 }
                 })
               });
               gd = await gr.json();
