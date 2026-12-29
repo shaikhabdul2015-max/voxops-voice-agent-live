@@ -21,16 +21,14 @@ app.post('/ask', async (req, res) => {
       const preferred = list.find(m => /gpt-oss-20b|llama-4|llama-3\.3|gemma2/i.test(m.id)) || list.find(m => !/whisper|orpheus|tts|guard|vision|embed|moderation/i.test(m.id)); if (preferred) model = preferred.id;
     } catch (_) {}
 
-    const sysPrompt = lang === 'en'
-      ? 'You are VoxOps Voice AI. Reply ONLY in warm, natural, conversational English in 2 short sentences. No emojis or markdown.'
-      : 'Tum VoxOps Voice AI ho. Hamesha shuddh, saral aur natural bolchal ki Hindi (Devanagari lipi) mein 2 chhote vakyon mein jawab do. Koi emoji ya symbol mat lagao.';
+    const sysPrompt = lang === "en" ? "You are VoxOps Voice AI. Reply ONLY in warm, natural English. Give concise answers for normal questions, but if asked for a joke or story, always tell the complete joke with its full punchline or ending. No emojis." : "Tum VoxOps Voice AI ho. Hamesha shuddh aur natural Hindi (Devanagari) mein jawab do. Samanya sawalon ke chhote jawab do, lekin agar koi chutkula ya kahani puche to hamesha poora chutkula (ant ki punchline ke saath) ya poori kahani sunao. Koi emoji mat lagao.";
 
     const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        max_tokens: 450,
+        max_tokens: 700,
         messages: [
           { role: 'system', content: sysPrompt },
           ...history.slice(-4),
