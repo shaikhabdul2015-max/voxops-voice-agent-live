@@ -15,21 +15,13 @@ async function getFastModel(key) {
     const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
     const mData = await mRes.json();
     const list = mData.data || [];
-    const preferred = list.find(m => /llama-4|gpt-oss-20b|gemma2-9b|llama-3\.3/i.test(m.id))
+    // Prefer fast direct models (avoid slow reasoning models)
+    const preferred = list.find(m => /llama-4-scout|llama-3\.3-70b|gemma2-9b|llama3-8b/i.test(m.id))
+      || list.find(m => /llama|gemma/i.test(m.id) && !/guard|whisper|orpheus|tts|vision/i.test(m.id))
       || list.find(m => !/whisper|orpheus|tts|guard|vision|embed|moderation/i.test(m.id));
     if (preferred) cachedModel = preferred.id;
   } catch (_) {}
-  return cachedModel || 'openai/gpt-oss-20b';
-}
-
-async function synthBase64(text, lang) {
-  const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
-  const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
-  const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.mp3');
-  await tts.ttsPromise(text, tmpFile);
-  const b64 = fs.readFileSync(tmpFile).toString('base64');
-  fs.unlinkSync(tmpFile);
-  return b64;
+  return cachedModel || 'meta-llama/llama-4-scout-17b-16e-instruct';
 }
 
 app.post('/ask', async (req, res) => {
@@ -40,15 +32,15 @@ app.post('/ask', async (req, res) => {
 
     const model = await getFastModel(key);
     const sysPrompt = lang === 'en'
-      ? 'You are VoxOps Voice AI. Reply ONLY in warm, natural English. Be crisp for normal questions, and if asked for a joke or story, tell the complete joke with full punchline. No emojis.'
-      : 'Tum VoxOps Voice AI ho. Hamesha shuddh aur natural Hindi (Devanagari) mein jawab do. Samanya sawalon ke chhote jawab do, aur chutkula ya kahani puchne par poora chutkula (punchline ke saath) sunao. Koi emoji mat lagao.';
+      ? 'You are VoxOps Voice AI. Reply ONLY in warm, natural English. Keep normal answers crisp (2 sentences), and if asked for a joke or story, tell the complete short joke with punchline (under 60 words). No emojis.'
+      : 'Tum VoxOps Voice AI ho. Hamesha shuddh aur natural Hindi (Devanagari) mein jawab do. Samanya sawalon ke chhote jawab do, aur chutkula ya kahani puchne par poora chhota chutkula punchline ke saath (60 shabdon ke andar) sunao. Koi emoji mat lagao.';
 
     const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        max_tokens: 550,
+        max_tokens: 350,
         messages: [
           { role: 'system', content: sysPrompt },
           ...history.slice(-4),
@@ -60,32 +52,25 @@ app.post('/ask', async (req, res) => {
     if (d1.error) cachedModel = null;
     const reply = (d1.choices?.[0]?.message?.content || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।')).replace(/[*#_~]/g, '');
 
-    // Split into first sentence & rest so first audio starts super fast
-    const parts = reply.match(/[^।.!?]+[।.!?]*/g) || [reply];
-    const firstPart = parts[0].trim();
-    const restPart = parts.slice(1).join(' ').trim();
+    let audio = null;
+    try {
+      const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
+      const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
+      const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.mp3');
+      await tts.ttsPromise(reply, tmpFile);
+      audio = fs.readFileSync(tmpFile).toString('base64');
+      fs.unlinkSync(tmpFile);
+    } catch (_) {}
 
-    let firstAudio = null;
-    try { firstAudio = await synthBase64(firstPart, lang); } catch (_) {}
-
-    res.json({ reply, firstAudio, restPart });
+    res.json({ reply, audio });
   } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.post('/tts', async (req, res) => {
-  try {
-    const { text, lang = 'hi' } = req.body;
-    if (!text) return res.json({ audio: null });
-    const audio = await synthBase64(text, lang);
-    res.json({ audio });
-  } catch (_) { res.json({ audio: null }); }
 });
 
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
   <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-    <h2>🎙️ VoxOps Ultra-Fast Voice AI</h2>
+    <h2>🎙️ VoxOps Voice AI</h2>
     <div style="margin-bottom:18px">
       <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi (Swara)</button>
       <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English (Neerja)</button>
@@ -97,7 +82,7 @@ app.get('/', (req, res) => {
     <audio id="player" playsinline></audio>
     <script>
       const btn = document.getElementById('btn'), st = document.getElementById('st'), live = document.getElementById('live'), ch = document.getElementById('ch'), player = document.getElementById('player');
-      let hist = [], on = false, speaking = false, curLang = 'hi';
+      let hist = [], on = false, speaking = false, curLang = 'hi', turnId = 0;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const rec = SR ? new SR() : null;
       if (rec) {
@@ -106,7 +91,17 @@ app.get('/', (req, res) => {
         rec.continuous = false;
       }
 
+      function stopAllAudio() {
+        turnId++;
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+        speechSynthesis.cancel();
+      }
+
       window.setLang = (l) => {
+        stopAllAudio();
+        speaking = false;
         hist = [];
         curLang = l;
         document.getElementById('lHi').style.background = l === 'hi' ? '#38bdf8' : '#1e293b';
@@ -115,7 +110,8 @@ app.get('/', (req, res) => {
         document.getElementById('lEn').style.color = l === 'en' ? '#000' : '#fff';
         if (rec) {
           rec.lang = l === 'en' ? 'en-IN' : 'hi-IN';
-          if (on && !speaking) { try { rec.abort(); } catch(_){} setTimeout(startMic, 200); }
+          try { rec.abort(); } catch(_){}
+          if (on) setTimeout(startMic, 200);
         }
       };
 
@@ -128,21 +124,11 @@ app.get('/', (req, res) => {
         } catch (_) {}
       }
 
-      function finishSpeaking() {
+      function finishSpeaking(myTurn) {
+        if (myTurn !== turnId) return;
         speaking = false;
         live.innerText = '';
         if (on) setTimeout(startMic, 250);
-      }
-
-      function playClip(b64) {
-        return new Promise((resolve) => {
-          if (!b64 || !on) return resolve();
-          player.src = 'data:audio/mp3;base64,' + b64;
-          player.volume = 1.0;
-          player.onended = resolve;
-          player.onerror = resolve;
-          player.play().catch(resolve);
-        });
       }
 
       btn.onclick = () => {
@@ -150,14 +136,14 @@ app.get('/', (req, res) => {
         on = !on;
         btn.innerText = on ? 'Stop Talking' : 'Start Talking';
         btn.style.background = on ? '#ef4444' : '#22c55e';
+        stopAllAudio();
+        speaking = false;
         if (on) {
           player.play().catch(()=>{});
           startMic();
         } else {
-          speaking = false;
           st.innerText = 'Stopped';
           live.innerText = '';
-          player.pause();
           try { rec.abort(); } catch(_) {}
         }
       };
@@ -173,31 +159,42 @@ app.get('/', (req, res) => {
           if (!finalTxt.trim()) return;
 
           live.innerText = '';
+          stopAllAudio();
+          const myTurn = turnId;
+          const reqLang = curLang;
           speaking = true;
           try { rec.abort(); } catch(_) {}
+
           ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
-          st.innerText = curLang === 'en' ? '⚡ Replying...' : '⚡ जवाब आ रहा है...';
+          st.innerText = reqLang === 'en' ? '⚡ Thinking...' : '⚡ सोच रहा हूँ...';
 
           try {
-            const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: finalTxt, lang: curLang, history: hist}) });
+            const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: finalTxt, lang: reqLang, history: hist}) });
             const d = await r.json();
+            if (myTurn !== turnId || !on) return;
             if (d.error) throw new Error(d.error);
+
             hist.push({role:'user',content:finalTxt},{role:'assistant',content:d.reply});
             ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
-            st.innerText = curLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
+            st.innerText = reqLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
 
-            // Fetch remaining audio in parallel while first sentence speaks!
-            const restPromise = d.restPart
-              ? fetch('/tts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: d.restPart, lang: curLang}) }).then(x => x.json()).catch(() => ({}))
-              : Promise.resolve({});
-
-            await playClip(d.firstAudio);
-            const restData = await restPromise;
-            if (restData.audio && on) await playClip(restData.audio);
-            finishSpeaking();
+            if (d.audio) {
+              player.src = 'data:audio/mp3;base64,' + d.audio;
+              player.volume = 1.0;
+              player.onended = () => finishSpeaking(myTurn);
+              player.onerror = () => finishSpeaking(myTurn);
+              await player.play();
+            } else {
+              const u = new SpeechSynthesisUtterance(d.reply);
+              u.lang = reqLang === 'en' ? 'en-IN' : 'hi-IN';
+              u.onend = () => finishSpeaking(myTurn);
+              speechSynthesis.speak(u);
+            }
           } catch (err) {
-            speaking = false;
-            st.innerText = 'Err: ' + err.message;
+            if (myTurn === turnId) {
+              speaking = false;
+              st.innerText = 'Err: ' + err.message;
+            }
           }
         };
         rec.onend = () => { if (on && !speaking) setTimeout(startMic, 200); };
@@ -207,4 +204,4 @@ app.get('/', (req, res) => {
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('ULTRA_FAST_V6_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('CLEAN_V7_READY'));
