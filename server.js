@@ -7,28 +7,48 @@ import path from 'path';
 const app = express();
 app.use(express.json());
 
+let cachedModel = null;
+
+async function getFastModel(key) {
+  if (cachedModel) return cachedModel;
+  try {
+    const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
+    const mData = await mRes.json();
+    const list = mData.data || [];
+    const preferred = list.find(m => /llama-4|gpt-oss-20b|gemma2-9b|llama-3\.3/i.test(m.id))
+      || list.find(m => !/whisper|orpheus|tts|guard|vision|embed|moderation/i.test(m.id));
+    if (preferred) cachedModel = preferred.id;
+  } catch (_) {}
+  return cachedModel || 'openai/gpt-oss-20b';
+}
+
+async function synthBase64(text, lang) {
+  const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
+  const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
+  const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.mp3');
+  await tts.ttsPromise(text, tmpFile);
+  const b64 = fs.readFileSync(tmpFile).toString('base64');
+  fs.unlinkSync(tmpFile);
+  return b64;
+}
+
 app.post('/ask', async (req, res) => {
   try {
     const { text, lang = 'hi', history = [] } = req.body;
     const key = process.env.GROQ_API_KEY;
     if (!key) return res.status(500).json({ error: 'GROQ_API_KEY missing' });
 
-    let model = 'openai/gpt-oss-20b';
-    try {
-      const mRes = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': 'Bearer ' + key } });
-      const mData = await mRes.json();
-      const list = mData.data || [];
-      const preferred = list.find(m => /gpt-oss-20b|llama-4|llama-3\.3|gemma2/i.test(m.id)) || list.find(m => !/whisper|orpheus|tts|guard|vision|embed|moderation/i.test(m.id)); if (preferred) model = preferred.id;
-    } catch (_) {}
-
-    const sysPrompt = lang === "en" ? "You are VoxOps Voice AI. Reply ONLY in warm, natural English. Give concise answers for normal questions, but if asked for a joke or story, always tell the complete joke with its full punchline or ending. No emojis." : "Tum VoxOps Voice AI ho. Hamesha shuddh aur natural Hindi (Devanagari) mein jawab do. Samanya sawalon ke chhote jawab do, lekin agar koi chutkula ya kahani puche to hamesha poora chutkula (ant ki punchline ke saath) ya poori kahani sunao. Koi emoji mat lagao.";
+    const model = await getFastModel(key);
+    const sysPrompt = lang === 'en'
+      ? 'You are VoxOps Voice AI. Reply ONLY in warm, natural English. Be crisp for normal questions, and if asked for a joke or story, tell the complete joke with full punchline. No emojis.'
+      : 'Tum VoxOps Voice AI ho. Hamesha shuddh aur natural Hindi (Devanagari) mein jawab do. Samanya sawalon ke chhote jawab do, aur chutkula ya kahani puchne par poora chutkula (punchline ke saath) sunao. Koi emoji mat lagao.';
 
     const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        max_tokens: 700,
+        max_tokens: 550,
         messages: [
           { role: 'system', content: sysPrompt },
           ...history.slice(-4),
@@ -37,28 +57,35 @@ app.post('/ask', async (req, res) => {
       })
     });
     const d1 = await r1.json();
+    if (d1.error) cachedModel = null;
     const reply = (d1.choices?.[0]?.message?.content || d1.error?.message || (lang === 'en' ? 'Please say that again.' : 'कृपया फिर से बोलें।')).replace(/[*#_~]/g, '');
 
-    // Generate smooth human-like Neural Audio
-    let audioBase64 = null;
-    try {
-      const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
-      const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
-      const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '.mp3');
-      await tts.ttsPromise(reply, tmpFile);
-      audioBase64 = fs.readFileSync(tmpFile).toString('base64');
-      fs.unlinkSync(tmpFile);
-    } catch (_) {}
+    // Split into first sentence & rest so first audio starts super fast
+    const parts = reply.match(/[^।.!?]+[।.!?]*/g) || [reply];
+    const firstPart = parts[0].trim();
+    const restPart = parts.slice(1).join(' ').trim();
 
-    res.json({ reply, audioBase64 });
+    let firstAudio = null;
+    try { firstAudio = await synthBase64(firstPart, lang); } catch (_) {}
+
+    res.json({ reply, firstAudio, restPart });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/tts', async (req, res) => {
+  try {
+    const { text, lang = 'hi' } = req.body;
+    if (!text) return res.json({ audio: null });
+    const audio = await synthBase64(text, lang);
+    res.json({ audio });
+  } catch (_) { res.json({ audio: null }); }
 });
 
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
   <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-    <h2>🎙️ VoxOps Human Voice AI</h2>
+    <h2>🎙️ VoxOps Ultra-Fast Voice AI</h2>
     <div style="margin-bottom:18px">
       <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi (Swara)</button>
       <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English (Neerja)</button>
@@ -88,7 +115,7 @@ app.get('/', (req, res) => {
         document.getElementById('lEn').style.color = l === 'en' ? '#000' : '#fff';
         if (rec) {
           rec.lang = l === 'en' ? 'en-IN' : 'hi-IN';
-          if (on && !speaking) { try { rec.abort(); } catch(_){} setTimeout(startMic, 250); }
+          if (on && !speaking) { try { rec.abort(); } catch(_){} setTimeout(startMic, 200); }
         }
       };
 
@@ -104,31 +131,18 @@ app.get('/', (req, res) => {
       function finishSpeaking() {
         speaking = false;
         live.innerText = '';
-        if (on) setTimeout(startMic, 300);
+        if (on) setTimeout(startMic, 250);
       }
 
-      function playHumanAudio(b64, fallbackText) {
-        speaking = true;
-        try { rec.abort(); } catch(_) {}
-        if (b64) {
+      function playClip(b64) {
+        return new Promise((resolve) => {
+          if (!b64 || !on) return resolve();
           player.src = 'data:audio/mp3;base64,' + b64;
           player.volume = 1.0;
-          player.onended = finishSpeaking;
-          player.onerror = () => speakFallback(fallbackText);
-          player.play().catch(() => speakFallback(fallbackText));
-        } else {
-          speakFallback(fallbackText);
-        }
-      }
-
-      function speakFallback(text) {
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = curLang === 'en' ? 'en-IN' : 'hi-IN';
-        u.rate = 1.1;
-        u.onend = finishSpeaking;
-        u.onerror = finishSpeaking;
-        speechSynthesis.speak(u);
+          player.onended = resolve;
+          player.onerror = resolve;
+          player.play().catch(resolve);
+        });
       }
 
       btn.onclick = () => {
@@ -137,7 +151,6 @@ app.get('/', (req, res) => {
         btn.innerText = on ? 'Stop Talking' : 'Start Talking';
         btn.style.background = on ? '#ef4444' : '#22c55e';
         if (on) {
-          // Unlock audio on user click
           player.play().catch(()=>{});
           startMic();
         } else {
@@ -146,7 +159,6 @@ app.get('/', (req, res) => {
           live.innerText = '';
           player.pause();
           try { rec.abort(); } catch(_) {}
-          speechSynthesis.cancel();
         }
       };
 
@@ -164,7 +176,7 @@ app.get('/', (req, res) => {
           speaking = true;
           try { rec.abort(); } catch(_) {}
           ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
-          st.innerText = curLang === 'en' ? '🤔 Thinking...' : '🤔 सोच रहा हूँ...';
+          st.innerText = curLang === 'en' ? '⚡ Replying...' : '⚡ जवाब आ रहा है...';
 
           try {
             const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: finalTxt, lang: curLang, history: hist}) });
@@ -173,17 +185,26 @@ app.get('/', (req, res) => {
             hist.push({role:'user',content:finalTxt},{role:'assistant',content:d.reply});
             ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
             st.innerText = curLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
-            playHumanAudio(d.audioBase64, d.reply);
+
+            // Fetch remaining audio in parallel while first sentence speaks!
+            const restPromise = d.restPart
+              ? fetch('/tts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: d.restPart, lang: curLang}) }).then(x => x.json()).catch(() => ({}))
+              : Promise.resolve({});
+
+            await playClip(d.firstAudio);
+            const restData = await restPromise;
+            if (restData.audio && on) await playClip(restData.audio);
+            finishSpeaking();
           } catch (err) {
             speaking = false;
             st.innerText = 'Err: ' + err.message;
           }
         };
-        rec.onend = () => { if (on && !speaking) setTimeout(startMic, 250); };
-        rec.onerror = () => { if (on && !speaking) setTimeout(startMic, 500); };
+        rec.onend = () => { if (on && !speaking) setTimeout(startMic, 200); };
+        rec.onerror = () => { if (on && !speaking) setTimeout(startMic, 400); };
       }
     </script>
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('HUMAN_VOICE_V5_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('ULTRA_FAST_V6_READY'));
