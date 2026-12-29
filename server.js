@@ -8,6 +8,7 @@ const app = express();
 app.use(express.json());
 
 async function synthMP3(text, lang) {
+  if (!text || !text.trim()) return null;
   const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
   const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
   const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.mp3');
@@ -17,24 +18,46 @@ async function synthMP3(text, lang) {
   return b64;
 }
 
-app.post('/ask', async (req, res) => {
+// Server-Sent Events (SSE) endpoint: streams each sentence + its audio the exact millisecond it's generated!
+app.post('/ask-stream', async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+
+  const sendEvent = (obj) => res.write('data: ' + JSON.stringify(obj) + '\n\n');
+
   try {
     const { text, lang = 'hi', history = [] } = req.body;
     const gemKey = process.env.GEMINI_API_KEY;
     const groqKey = process.env.GROQ_API_KEY;
 
     const sysPrompt = lang === 'en'
-      ? 'You are VoxOps, a warm human voice assistant. Reply ONLY in clear, natural English. Give crisp 2-sentence answers for normal questions, and if asked for a story or joke, tell the complete short story or joke with its full ending in 4 to 5 sentences. No emojis.'
-      : 'तुम वॉक्सऑप्स हो, एक विनम्र और समझदार हिंदी सहायक। हमेशा स्वाभाविक, शुद्ध और सरल बोलचाल की हिंदी (देवनागरी लिपि) में ही जवाब दो। सामान्य सवालों के छोटे जवाब दो। यदि कोई कहानी या चुटकुला पूछे, तो हमेशा पूरी कहानी या पूरा मज़ेदार चुटकुला अंत सहित 4 से 5 वाक्यों में पूरा सुनाओ। कोई इमोजी मत लगाओ।';
+      ? 'You are VoxOps, a warm human voice assistant. Reply ONLY in clear, natural English. Start speaking immediately with short crisp sentences. For normal questions give 2 sentences; for stories or jokes tell the complete short story or joke in 4 to 5 sentences. No emojis.'
+      : 'तुम वॉक्सऑप्स हो, एक विनम्र हिंदी सहायक। केवल शुद्ध और सरल बोलचाल की हिंदी (देवनागरी लिपि) में छोटे वाक्यों में जवाब दो। सामान्य सवालों के 2 वाक्यों में जवाब दो, और कहानी या चुटकुला पूछने पर 4 से 5 वाक्यों में पूरा सुनाओ। कोई इमोजी मत लगाओ।';
 
-    let reply = '';
+    let buffer = '';
+    let fullReply = '';
+    let ttsQueue = Promise.resolve();
+
+    const queueSentence = (sentence) => {
+      const clean = sentence.replace(/[*#_~]/g, '').trim();
+      if (!clean) return;
+      ttsQueue = ttsQueue.then(async () => {
+        try {
+          const audio = await synthMP3(clean, lang);
+          sendEvent({ type: 'chunk', text: clean, audio });
+        } catch (_) {
+          sendEvent({ type: 'chunk', text: clean, audio: null });
+        }
+      });
+    };
 
     if (gemKey) {
       const contents = [
         ...history.slice(-4).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
         { role: 'user', parts: [{ text }] }
       ];
-      const gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + gemKey, {
+      const gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse&key=' + gemKey, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -43,11 +66,44 @@ app.post('/ask', async (req, res) => {
           generationConfig: { maxOutputTokens: 450, temperature: 0.7 }
         })
       });
-      const gd = await gr.json();
-      reply = gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || '';
-    }
 
-    if (!reply && groqKey) {
+      if (!gr.ok) {
+        const errTxt = await gr.text();
+        sendEvent({ type: 'error', message: errTxt });
+        return res.end();
+      }
+
+      const reader = gr.body.getReader();
+      const decoder = new TextDecoder();
+      let sseBuf = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        sseBuf += decoder.decode(value, { stream: true });
+        const lines = sseBuf.split('\n');
+        sseBuf = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const jsonStr = line.slice(6).trim();
+          if (!jsonStr || jsonStr === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(jsonStr);
+            const delta = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (delta) {
+              fullReply += delta;
+              buffer += delta;
+              let match;
+              while ((match = buffer.match(/^([^।.!?]+[।.!?]+)\s*/))) {
+                queueSentence(match[1]);
+                buffer = buffer.slice(match[0].length);
+              }
+            }
+          } catch (_) {}
+        }
+      }
+      if (buffer.trim()) queueSentence(buffer);
+    } else if (groqKey) {
       const r1 = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + groqKey, 'Content-Type': 'application/json' },
@@ -58,38 +114,24 @@ app.post('/ask', async (req, res) => {
         })
       });
       const d1 = await r1.json();
-      reply = d1.choices?.[0]?.message?.content || d1.error?.message || '';
+      fullReply = d1.choices?.[0]?.message?.content || 'Please add GEMINI_API_KEY';
+      queueSentence(fullReply);
     }
 
-    if (!reply) reply = lang === 'en' ? 'Please add GEMINI_API_KEY on Render.' : 'कृपया Render पर GEMINI_API_KEY जोड़ें।';
-    reply = reply.replace(/[*#_~]/g, '').trim();
-
-    // Synthesize only the first sentence right away for instant voice start
-    const parts = reply.match(/[^।.!?]+[।.!?]*/g) || [reply];
-    const firstPart = parts[0].trim();
-    const restPart = parts.slice(1).join(' ').trim();
-
-    let firstAudio = null;
-    try { firstAudio = await synthMP3(firstPart, lang); } catch (_) {}
-
-    res.json({ reply, firstAudio, restPart });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
-app.post('/tts', async (req, res) => {
-  try {
-    const { text, lang = 'hi' } = req.body;
-    if (!text) return res.json({ audio: null });
-    const audio = await synthMP3(text, lang);
-    res.json({ audio });
-  } catch (_) { res.json({ audio: null }); }
+    await ttsQueue;
+    sendEvent({ type: 'done', fullReply: fullReply.replace(/[*#_~]/g, '').trim() });
+    res.end();
+  } catch (e) {
+    sendEvent({ type: 'error', message: e.message });
+    res.end();
+  }
 });
 
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
   <body style="background:#0b0f19;color:#fff;font-family:sans-serif;text-align:center;padding:25px">
-    <h2>🎙️ VoxOps Instant Voice AI</h2>
+    <h2>🎙️ VoxOps Real-Time Voice AI</h2>
     <div style="margin-bottom:18px">
       <button id="lHi" onclick="setLang('hi')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#38bdf8;color:#000;margin-right:8px">🇮🇳 Hindi (Swara)</button>
       <button id="lEn" onclick="setLang('en')" style="padding:10px 20px;font-size:16px;border-radius:25px;border:none;font-weight:bold;background:#1e293b;color:#fff">🇬🇧 English (Neerja)</button>
@@ -117,7 +159,7 @@ app.get('/', (req, res) => {
         document.getElementById('lHi').style.color = l === 'hi' ? '#000' : '#fff';
         document.getElementById('lEn').style.background = l === 'en' ? '#38bdf8' : '#1e293b';
         document.getElementById('lEn').style.color = l === 'en' ? '#000' : '#fff';
-        if (rec) { rec.lang = l === 'en' ? 'en-IN' : 'hi-IN'; try { rec.abort(); } catch(_){} if (on) setTimeout(startMic, 150); }
+        if (rec) { rec.lang = l === 'en' ? 'en-IN' : 'hi-IN'; try { rec.abort(); } catch(_){} if (on) setTimeout(startMic, 120); }
       };
 
       function startMic() {
@@ -125,20 +167,22 @@ app.get('/', (req, res) => {
         try { rec.lang = curLang === 'en' ? 'en-IN' : 'hi-IN'; rec.start(); st.innerText = curLang === 'en' ? '🎤 Listening (English)...' : '🎤 सुन रहा हूँ (Hindi)...'; } catch (_) {}
       }
 
-      function finishSpeaking(myTurn) {
-        if (myTurn !== turnId) return;
-        speaking = false; live.innerText = '';
-        if (on) setTimeout(startMic, 200);
-      }
-
-      function playMp3(b64, myTurn) {
+      function playMp3(b64, fallbackText, lang, myTurn) {
         return new Promise((resolve) => {
-          if (!b64 || myTurn !== turnId || !on) return resolve();
-          const aud = new Audio('data:audio/mp3;base64,' + b64);
-          currentAudio = aud; aud.volume = 1.0;
-          aud.onended = resolve;
-          aud.onerror = resolve;
-          aud.play().catch(resolve);
+          if (myTurn !== turnId || !on) return resolve();
+          if (b64) {
+            const aud = new Audio('data:audio/mp3;base64,' + b64);
+            currentAudio = aud; aud.volume = 1.0;
+            aud.onended = resolve;
+            aud.onerror = resolve;
+            aud.play().catch(resolve);
+          } else {
+            const u = new SpeechSynthesisUtterance(fallbackText);
+            u.lang = lang === 'en' ? 'en-IN' : 'hi-IN';
+            u.onend = resolve;
+            u.onerror = resolve;
+            speechSynthesis.speak(u);
+          }
         });
       }
 
@@ -166,37 +210,83 @@ app.get('/', (req, res) => {
           speaking = true;
           try { rec.abort(); } catch(_) {}
 
-          ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
-          st.innerText = reqLang === 'en' ? '⚡ Replying...' : '⚡ जवाब आ रहा है...';
+          const replySpan = document.createElement('span');
+          const box = document.createElement('div');
+          box.innerHTML = '<b>You:</b> ' + finalTxt + '<br><b>VoxOps:</b> ';
+          box.appendChild(replySpan);
+          box.appendChild(document.createElement('hr'));
+          ch.prepend(box);
+          st.innerText = reqLang === 'en' ? '⚡ Streaming...' : '⚡ तुरंत जवाब आ रहा है...';
+
+          const audioQueue = [];
+          let streamFinished = false;
+          let wakePlayer = null;
+
+          const playerLoop = (async () => {
+            while (myTurn === turnId && on) {
+              if (audioQueue.length > 0) {
+                st.innerText = reqLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
+                const item = audioQueue.shift();
+                await playMp3(item.audio, item.text, reqLang, myTurn);
+              } else if (streamFinished) {
+                break;
+              } else {
+                await new Promise(r => { wakePlayer = r; });
+              }
+            }
+          })();
 
           try {
-            const r = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: finalTxt, lang: reqLang, history: hist}) });
-            const d = await r.json();
-            if (myTurn !== turnId || !on) return;
-            if (d.error) throw new Error(d.error);
+            const resp = await fetch('/ask-stream', {
+              method: 'POST',
+              headers: {'Content-Type':'application/json'},
+              body: JSON.stringify({text: finalTxt, lang: reqLang, history: hist})
+            });
 
-            hist.push({role:'user',content:finalTxt},{role:'assistant',content:d.reply});
-            ch.innerHTML = '<b>VoxOps:</b> ' + d.reply + '<br>' + ch.innerHTML;
-            st.innerText = reqLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder();
+            let sseBuf = '';
 
-            // Start fetching rest of audio while first sentence speaks immediately
-            const restPromise = (d.restPart && myTurn === turnId)
-              ? fetch('/tts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({text: d.restPart, lang: reqLang}) }).then(x => x.json()).catch(() => ({}))
-              : Promise.resolve({});
-
-            await playMp3(d.firstAudio, myTurn);
-            const restData = await restPromise;
-            if (restData.audio && myTurn === turnId && on) await playMp3(restData.audio, myTurn);
-            finishSpeaking(myTurn);
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done || myTurn !== turnId || !on) break;
+              sseBuf += decoder.decode(value, { stream: true });
+              const lines = sseBuf.split('\n');
+              sseBuf = lines.pop() || '';
+              for (const line of lines) {
+                if (!line.startsWith('data: ')) continue;
+                try {
+                  const ev = JSON.parse(line.slice(6));
+                  if (ev.type === 'chunk') {
+                    replySpan.textContent += (replySpan.textContent ? ' ' : '') + ev.text;
+                    audioQueue.push(ev);
+                    if (wakePlayer) { const w = wakePlayer; wakePlayer = null; w(); }
+                  } else if (ev.type === 'done') {
+                    hist.push({role:'user',content:finalTxt},{role:'assistant',content:ev.fullReply});
+                  } else if (ev.type === 'error') {
+                    st.innerText = 'Err: ' + ev.message;
+                  }
+                } catch (_) {}
+              }
+            }
           } catch (err) {
-            if (myTurn === turnId) { speaking = false; st.innerText = 'Err: ' + err.message; }
+            if (myTurn === turnId) st.innerText = 'Err: ' + err.message;
+          } finally {
+            streamFinished = true;
+            if (wakePlayer) { const w = wakePlayer; wakePlayer = null; w(); }
+            await playerLoop;
+            if (myTurn === turnId) {
+              speaking = false;
+              live.innerText = '';
+              if (on) setTimeout(startMic, 150);
+            }
           }
         };
         rec.onend = () => { if (on && !speaking) setTimeout(startMic, 150); };
-        rec.onerror = () => { if (on && !speaking) setTimeout(startMic, 350); };
+        rec.onerror = () => { if (on && !speaking) setTimeout(startMic, 300); };
       }
     </script>
   </body></html>`);
 });
 
-app.listen(process.env.PORT || 8080, () => console.log('INSTANT_GEMINI_V12_READY'));
+app.listen(process.env.PORT || 8080, () => console.log('REALTIME_STREAM_V13_READY'));
