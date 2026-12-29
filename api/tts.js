@@ -9,7 +9,7 @@ export default async function handler(req, res) {
     const { text, lang = 'hi' } = req.body || {};
     if (!text) return res.status(200).json({ audio: null });
     const voice = lang === 'en' ? 'en-IN-NeerjaNeural' : 'hi-IN-SwaraNeural';
-    const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3' });
+    const tts = new EdgeTTS({ voice, lang: lang === 'en' ? 'en-IN' : 'hi-IN', outputFormat: 'audio-24khz-48kbitrate-mono-mp3', rate: '-4%' });
     const tmpFile = path.join(os.tmpdir(), 'tts_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '.mp3');
     await tts.ttsPromise(text, tmpFile);
     const audio = fs.readFileSync(tmpFile).toString('base64');
