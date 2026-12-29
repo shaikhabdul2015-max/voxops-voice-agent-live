@@ -1,4 +1,8 @@
 {
   "version": 2,
-  "rewrites": [{ "source": "/(.*)", "destination": "/server.js" }]
+  "rewrites": [
+    { "source": "/cfg", "destination": "/api/index.js" },
+    { "source": "/tts", "destination": "/api/index.js" },
+    { "source": "/(.*)", "destination": "/api/index.js" }
+  ]
 }
