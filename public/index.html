@@ -108,33 +108,68 @@
         ch.innerHTML = '<b>You:</b> ' + finalTxt + '<br>' + ch.innerHTML;
         st.innerText = reqLang === 'en' ? '⚡ Replying...' : '⚡ जवाब तैयार हो रहा है...';
 
-        const sysPrompt = reqLang === 'en'
-          ? 'You are VoxOps, a warm female human voice assistant. Reply ONLY in clear, natural English. NEVER refuse or say you cannot give a 10-minute story or detailed explanation. If the user asks for a long story or 10-minute detailed explanation on any topic, immediately write a richly detailed, complete 1,400-to-1,600 word narration across 15 paragraphs with zero disclaimers. For short normal questions, give a crisp 2-to-3 sentence answer. No emojis or markdown symbols.'
-          : 'You are VoxOps (वॉक्सऑप्स), a warm female Hindi voice assistant. Speak ONLY in pure, natural Hindi (Devanagari script). Use feminine verbs ONLY for yourself (मैं बताती हूँ, मैं सुनाती हूँ), and always address the user respectfully with "आप ... सकते हैं" (e.g., आप मुझसे पूछ सकते हैं). NEVER say you cannot give a 10-minute story or detailed explanation. Whenever the user asks for a 10-minute story or 10-minute detailed information (10 मिनट की जानकारी या कहानी) on any topic, immediately write a complete, deeply detailed 1,400-to-1,600 word Hindi narration across 15 full paragraphs without any excuses. For short normal questions, give a 2-to-3 sentence answer. No emojis or markdown symbols.';
+        const isLong = /10\s*मिनट|10\s*minute|दस\s*मिनट|ten\s*minute|लंबी\s*कहानी|long\s*story|विस्तृत|detailed/i.test(finalTxt);
+        const totalChapters = isLong ? 5 : 1;
+        let chapterContext = '';
 
-        try {
-          const contents = [
-            ...hist.slice(-4).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-            { role: 'user', parts: [{ text: finalTxt }] }
-          ];
-          const gr = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + apiKey, {
+        for (let chIdx = 1; chIdx <= totalChapters; chIdx++) {
+          if (myTurn !== turnId || !on) break;
+
+          const sysPrompt = reqLang === 'en'
+            ? (isLong
+                ? 'You are VoxOps, a warm female human storyteller. Write Chapter ' + chIdx + ' of 5 of a deeply detailed, captivating 10-minute narration on the user topic. Write at least 300 words (4 rich paragraphs) for this chapter alone so all 5 chapters together last a full 10 minutes. Continue seamlessly from previous chapters without repeating. No headings, no emojis, no markdown.'
+                : 'You are VoxOps, a warm female human voice assistant. Reply ONLY in clear, natural English in 2 to 3 complete sentences. No emojis.')
+            : (isLong
+                ? 'तुम वॉक्सऑप्स हो, एक कुशल महिला कथावाचक। विषय पर 10 मिनट की विस्तृत कहानी या जानकारी का भाग ' + chIdx + ' (कुल 5 भागों में से) लिखो। केवल इस एक भाग में कम से कम 300 शब्द (4 बड़े अनुच्छेद) शुद्ध और सरल हिंदी (देवनागरी लिपि) में लिखो ताकि पाँचों भाग मिलाकर पूरे 10 मिनट तक चलें। पिछले भाग से आगे की कहानी बिना दोहराए बढ़ाओ। कोई शीर्षक, नंबर या इमोजी मत लिखो।'
+                : 'तुम वॉक्सऑप्स हो, एक विनम्र महिला हिंदी सहायक। केवल शुद्ध हिंदी (देवनागरी लिपि) में 2 से 3 वाक्यों में पूरा जवाब दो। अपने लिए स्त्रीलिंग (बताती हूँ) और यूज़र के लिए "आप ... सकते हैं" का प्रयोग करो। कोई इमोजी मत लगाओ।');
+
+          const promptText = isLong
+            ? (chIdx === 1
+                ? 'विषय / Topic: ' + finalTxt + '\nअब भाग 1 (300+ शब्द) से विस्तार से शुरुआत करो:'
+                : 'पिछला भाग यहाँ समाप्त हुआ था: "' + chapterContext.slice(-250) + '"\nअब इस कहानी/जानकारी को आगे बढ़ाते हुए भाग ' + chIdx + ' (कुल 5 में से, 300+ शब्द) लिखो:')
+            : finalTxt;
+
+          if (chIdx === 1) {
+            st.innerText = reqLang === 'en' ? '⚡ Generating...' : '⚡ तैयार कर रही हूँ...';
+          }
+
+          const contents = isLong
+            ? [{ role: 'user', parts: [{ text: promptText }] }]
+            : [
+                ...hist.slice(-4).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+                { role: 'user', parts: [{ text: promptText }] }
+              ];
+
+          const gr = await fetch('https://googleapis.com' + apiKey, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: sysPrompt }] },
               contents,
-              generationConfig: { maxOutputTokens: 6000, temperature: 0.75 }
+              generationConfig: { maxOutputTokens: 1500, temperature: 0.75 }
             })
           });
           const gd = await gr.json();
-          if (myTurn !== turnId || !on) return;
-          const reply = (gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || 'Please try again.').replace(/[*#_~]/g, '').trim();
+          if (myTurn !== turnId || !on) break;
+          const partReply = (gd.candidates?.[0]?.content?.parts?.[0]?.text || gd.error?.message || '').replace(/[*#_~]/g, '').trim();
+          if (!partReply) break;
 
-          hist.push({role:'user',content:finalTxt},{role:'assistant',content:reply.slice(0, 600)});
-          ch.innerHTML = '<b>VoxOps:</b> ' + reply.replace(/\n+/g, '<br><br>') + '<hr>' + ch.innerHTML;
+          chapterContext += ' ' + partReply;
+          if (!isLong) {
+            hist.push({role:'user',content:finalTxt},{role:'assistant',content:partReply});
+          } else if (chIdx === totalChapters) {
+            hist.push({role:'user',content:finalTxt},{role:'assistant',content:chapterContext.slice(0, 600)});
+          }
 
-          // Split into 3-sentence chunks (~60-80 words each) & pre-fetch next chunk while speaking current one
-          const sentences = reply.match(/[^।.!?]+[।.!?]*/g) || [reply];
+          if (chIdx === 1) {
+            ch.innerHTML = '<b>VoxOps:</b> <span id="turn_' + myTurn + '"></span><hr>' + ch.innerHTML;
+          }
+          const spanEl = document.getElementById('turn_' + myTurn);
+          if (spanEl) {
+            spanEl.innerHTML += (chIdx > 1 ? '<br><br>' : '') + partReply.replace(/\n+/g, '<br><br>');
+          }
+
+          const sentences = partReply.match(/[^।.!?]+[।.!?]*/g) || [partReply];
           const chunks = [];
           for (let i = 0; i < sentences.length; i += 3) {
             const c = sentences.slice(i, i + 3).join(' ').trim();
@@ -146,15 +181,16 @@
           for (let i = 0; i < chunks.length; i++) {
             if (myTurn !== turnId || !on) break;
             const currentAudioB64 = await nextAudioPromise;
-            // Pre-fetch next chunk in background while current plays
             if (i + 1 < chunks.length) {
               nextAudioPromise = fetchChunkAudio(chunks[i + 1], reqLang);
             }
             if (myTurn !== turnId || !on) break;
-            st.innerText = (reqLang === 'en' ? '🔊 Speaking' : '🔊 बोल रही हूँ') + (chunks.length > 2 ? ' (' + (i + 1) + '/' + chunks.length + ')...' : '...');
+            const label = isLong ? (' (भाग ' + chIdx + '/5)') : '';
+            st.innerText = (reqLang === 'en' ? '🔊 Speaking' : '🔊 बोल रही हूँ') + label + '...';
             await playClip(currentAudioB64, chunks[i], reqLang, myTurn);
           }
-          finishSpeaking(myTurn);
+        }
+        finishSpeaking(myTurn);
         } catch (err) {
           if (myTurn === turnId) { speaking = false; st.innerText = 'Err: ' + err.message; }
         }
