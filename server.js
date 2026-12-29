@@ -156,12 +156,10 @@ app.get('/', (req, res) => {
               if (queue.length > 0) {
                 st.innerText = reqLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...';
                 const item = queue.shift();
-                if (fastMode) {
-                  await speakNative(item.text, reqLang, myTurn);
-                } else {
+                if (!fastMode) {
                   const audio = await item.audioPromise;
                   await playMp3(audio, item.text, reqLang, myTurn);
-                }
+                } else { break; }
               } else if (doneStream) {
                 break;
               } else {
@@ -226,7 +224,7 @@ app.get('/', (req, res) => {
               }
             }
             if (textBuf.trim()) pushSentence(textBuf);
-            if (fullReply.trim()) hist.push({role:'user',content:finalTxt},{role:'assistant',content:fullReply.trim()});
+            if (fullReply.trim()) { hist.push({role:'user',content:finalTxt},{role:'assistant',content:fullReply.trim()}); if (fastMode && myTurn === turnId && on) { st.innerText = reqLang === 'en' ? '🔊 Speaking...' : '🔊 बोल रहा हूँ...'; await speakNative(fullReply.trim(), reqLang, myTurn); } }
           } catch (err) {
             if (myTurn === turnId) st.innerText = 'Err: ' + err.message;
           } finally {
