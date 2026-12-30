@@ -22,6 +22,24 @@ app.post("/stt", express.raw({ type: "*/*", limit: "10mb" }), async (req, res) =
   } catch (e) { res.json({ text: "", err: e.message }); }
 }); app.use(express.static("."));
 const LANGS = JSON.parse(fs.readFileSync("langs.json", "utf8"));
+const AUDIO_CACHE = new Map();
+const INSTANT_TRANS = {
+  pricing: {
+    "English": "Basic plan is $9, Standard plan is $19, and Enterprise plan is $49 per month.",
+    "हिन्दी": "बेसिक प्लान 9 डॉलर, सामान्य प्लान 19 डॉलर और एंटरप्राइज प्लान 49 डॉलर प्रति माह है।",
+    "मराठी": "बेसिक प्लॅन 9 डॉलर, सामान्य प्लॅन 19 डॉलर आणि एंटरप्राइज प्लॅन 49 डॉलर प्रति महिना आहे.",
+    "اردو": "بیسک پلان 9 ڈالر، اسٹینڈرڈ پلان 19 ڈالر اور انٹرپرائز پلان 49 ڈالر ماہانہ ہے۔",
+    "ગુજરાતી": "બેઝિક પ્લાન 9 ડોલર, સ્ટાન્ડર્ડ પ્લાન 19 ડોલર અને એન્ટરપ્રાઇઝ પ્લાન 49 ડોલર પ્રતિ મહિને છે.",
+    "தமிழ்": "அடிப்படைத் திட்டம் மாதம் 9 டாலர், நிலையான திட்டம் 19 டாலர் ஆகும்.",
+    "ಕನ್ನಡ": "ಬೇಸಿಕ್ ಪ್ಲಾನ್ ತಿಂಗಳಿಗೆ 9 ಡಾಲರ್ ಮತ್ತು ಸ್ಟ್ಯಾಂಡರ್ಡ್ ಪ್ಲಾನ್ 19 ಡಾಲರ್ ಆಗಿದೆ."
+  },
+  refund: {
+    "English": "You can request a full refund within 14 days of purchase with zero cancellation fee.",
+    "हिन्दी": "आप खरीद के 14 दिनों के भीतर बिना किसी शुल्क के पूरा रिफंड प्राप्त कर सकती हैं।",
+    "मराठी": "तुम्ही खरेदीपासून 14 दिवसांच्या आत कोणत्याही शुल्काशिवाय पूर्ण परतावा मिळवू शकता.",
+    "اردو": "آپ خریداری کے 14 دنوں کے اندر بغیر کسی فیس کے مکمل رقم واپس لے سکتی ہیں۔"
+  }
+};
 const KB = [
   { topic: "refund", keys: ["refund","return","cancel","रिफंड","वापस","परतावा","રિફંડ","திரும்ப"], text: "Customers can request a full refund within 14 days of purchase with zero cancellation fee." },
   { topic: "pricing", keys: ["price","pricing","cost","plan","fee","कीमत","दाम","किंमत","કિંમત","விலை","ಬೆಲೆ"], text: "Plans: Basic (Low-level) Plan costs $9/month, Standard Plan costs $19/month, and Enterprise Plan costs $49/month. Answer ONLY for the specific plan asked." },
@@ -33,12 +51,17 @@ app.get("/tts", async (req, res) => {
     const text = (req.query.text || "").slice(0, 350);
     const voice = req.query.voice || "en-US-AriaNeural";
     if (!text) return res.status(400).end();
-    const tts = new MsEdgeTTS();
-    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text);
-    const chunks = [];
-    for await (const c of audioStream) chunks.push(c);
-    const buf = Buffer.concat(chunks);
+    const cKey = voice + ":" + text;
+    let buf = AUDIO_CACHE.get(cKey);
+    if (!buf) {
+      const tts = new MsEdgeTTS();
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+      const { audioStream } = tts.toStream(text);
+      const chunks = [];
+      for await (const c of audioStream) chunks.push(c);
+      buf = Buffer.concat(chunks);
+      AUDIO_CACHE.set(cKey, buf);
+    }
     res.setHeader("Content-Type", "audio/mpeg");
     res.setHeader("Content-Length", buf.length);
     res.end(buf);
@@ -67,6 +90,12 @@ app.post("/ask", async (req, res) => {
     let action = null;
     if (q.includes("book") || q.includes("demo") || q.includes("डेमो") || q.includes("बुक")) action = { title: "Enterprise Demo Booked", id: "DEMO-" + Math.floor(1000 + Math.random() * 9000) };
     else if (q.includes("cancel") || q.includes("ticket") || q.includes("order") || q.includes("ऑर्डर")) action = { title: "Instant Refund Ticket", id: "RFND-" + Math.floor(1000 + Math.random() * 9000) };
+    if (bestScore > 0 && INSTANT_TRANS[topic]) {
+      const matchKey = Object.keys(INSTANT_TRANS[topic]).find(k => langName.includes(k));
+      if (matchKey) {
+        return res.json({ reply: INSTANT_TRANS[topic][matchKey], ragMs, slowRagSimulatedMs, llmMs: "0", topic, action });
+      }
+    }
     const t1 = performance.now();
     const r = await fetch("https://inference." + "moss" + ".dev/v1/chat/completions", {
       method: "POST",
