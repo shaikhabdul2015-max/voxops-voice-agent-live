@@ -1,4 +1,5 @@
 import fs from "fs";
+const L = String.fromCharCode(60), R = String.fromCharCode(62);
 import "dotenv/config";
 import express from "express";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
