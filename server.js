@@ -55,7 +55,7 @@ app.get("/tts", async (req, res) => {
     let buf = AUDIO_CACHE.get(cKey);
     if (!buf) {
       const tts = new MsEdgeTTS();
-      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
       const { audioStream } = tts.toStream(text);
       const chunks = [];
       for await (const c of audioStream) chunks.push(c);
@@ -112,7 +112,7 @@ app.post("/ask", async (req, res) => {
     try {
       const voice = req.body.voice || "en-US-AriaNeural";
       const tts = new MsEdgeTTS();
-      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
       const { audioStream } = tts.toStream(text);
       const chunks = [];
       for await (const c of audioStream) chunks.push(c);
