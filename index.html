@@ -29,10 +29,7 @@
 </div></div></div>
 <script>
 const globalAudio = new Audio();
-function primeAudio(){
-  globalAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-  globalAudio.play().then(()=>globalAudio.pause()).catch(()=>{});
-}
+function primeAudio(){}
 let curAudio = globalAudio, mediaRec = null, audioChunks = [], stopTimer = null;
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
 function playAudio(u){
