@@ -35,25 +35,6 @@ document.addEventListener("touchstart", unlockAudio, {passive:true});
 document.addEventListener("click", unlockAudio, {passive:true});
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
 async function speak(t){ const {voice}=getLang(); playUrl("/tts?text="+encodeURIComponent(t)+"&voice="+encodeURIComponent(voice)); }
-async function send(q){
-  unlockAudio();
-  if(!q) return;
-  const {name} = getLang();
-  document.getElementById("status").innerText = "⚡ Thinking in " + name + "...";
-  document.getElementById("chat").innerHTML = "<div><b>You:</b> " + q + "</div>" + document.getElementById("chat").innerHTML;
-  try {
-    const res = await (await fetch("/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({q, langName:name, voice:getLang().voice})})).json();
-    document.getElementById("fastM").innerText = res.ragMs + " ms (99.9% Faster)";
-    document.getElementById("slowM").innerText = res.slowRagSimulatedMs + " ms";
-    const ab = document.getElementById("actionBox");
-    if(res.action){ ab.style.display="block"; ab.innerText = res.action.title + " • ID: " + res.action.id; }
-    else { ab.style.display="none"; }
-    document.getElementById("chat").innerHTML = "<div><b>VoxOps:</b> " + res.reply + "</div>" + document.getElementById("chat").innerHTML;
-    speak(res.reply);
-  } catch(err) {
-    document.getElementById("status").innerText = "Error: " + err.message;
-  }
-}
 document.getElementById("askBtn").onclick = () => send(document.getElementById("inp").value);
 document.getElementById("injBtn").onclick = async () => {
   const f = document.getElementById("factInp").value; if(!f) return;
