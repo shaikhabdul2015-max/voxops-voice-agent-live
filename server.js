@@ -19,8 +19,12 @@ app.get("/tts", async (req, res) => {
     const tts = new MsEdgeTTS();
     await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
     const { audioStream } = tts.toStream(text);
+    const chunks = [];
+    for await (const c of audioStream) chunks.push(c);
+    const buf = Buffer.concat(chunks);
     res.setHeader("Content-Type", "audio/mpeg");
-    audioStream.pipe(res);
+    res.setHeader("Content-Length", buf.length);
+    res.end(buf);
   } catch (e) { res.status(500).end(); }
 });
 app.post("/inject", (req, res) => {
