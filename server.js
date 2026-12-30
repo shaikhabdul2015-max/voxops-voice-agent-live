@@ -18,7 +18,7 @@ app.get("/tts", async (req, res) => {
     if (!text) return res.status(400).end();
     const tts = new MsEdgeTTS();
     await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text);
+    const { audioStream } = tts.toStream(text, { rate: "-8%" });
     const chunks = [];
     for await (const c of audioStream) chunks.push(c);
     const buf = Buffer.concat(chunks);
@@ -54,7 +54,7 @@ app.post("/ask", async (req, res) => {
     const r = await fetch("https://inference." + "moss" + ".dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.MOSS_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "moss/fastlane-1", messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short sentence without mentioning any product name or extra details. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
+      body: JSON.stringify({ model: "moss/fastlane-1", messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short, clear sentence. Avoid complex English loanwords or half-consonants like स्टँडर्ड; use simple natural local words (like सामान्य योजना or मुख्य प्लॅन) for crystal-clear pronunciation. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
     });
     const data = await r.json();
     const llmMs = (performance.now() - t1).toFixed(0);
