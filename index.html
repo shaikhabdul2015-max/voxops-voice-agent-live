@@ -25,6 +25,14 @@
 </div></div></div>
 <script>
 let curAudio = null;
+let audioCtxUnlocked = false;
+function unlockAudio(){
+  if(audioCtxUnlocked) return;
+  const a = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA");
+  a.play().then(()=>{ audioCtxUnlocked = true; }).catch(()=>{});
+}
+document.addEventListener("touchstart", unlockAudio, {passive:true});
+document.addEventListener("click", unlockAudio, {passive:true});
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
 async function speak(t){
   if(curAudio) curAudio.pause();
@@ -44,6 +52,7 @@ async function speak(t){
   }
 }
 async function send(q){
+  unlockAudio();
   if(!q) return;
   const {name} = getLang();
   document.getElementById("status").innerText = "⚡ Thinking in " + name + "...";
