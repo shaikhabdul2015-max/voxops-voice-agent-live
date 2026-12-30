@@ -90,7 +90,7 @@ document.getElementById("speakBtn").onclick = async () => {
       st.innerText = "⚡ Understanding voice...";
       const mime = mediaRec.mimeType || "audio/webm";
       const blob = new Blob(audioChunks, { type: mime });
-      const r = await fetch("/stt", { method: "POST", headers: {"Content-Type": mime}, body: blob });
+      const r = await fetch("/stt", { method: "POST", headers: {"Content-Type": mime, "x-lang": getLang().code}, body: blob });
       const d = await r.json();
       if(d.text) send(d.text);
       else st.innerText = "⚠️ " + (d.err || "Speak louder & try again");

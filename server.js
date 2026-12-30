@@ -10,7 +10,7 @@ app.post("/stt", express.raw({ type: "*/*", limit: "10mb" }), async (req, res) =
     const mime = req.headers["content-type"] || "audio/webm";
     const ext = mime.includes("mp4") ? "mp4" : (mime.includes("ogg") ? "ogg" : "webm");
     fd.append("file", new Blob([req.body], { type: mime }), "audio." + ext);
-    fd.append("model", "whisper-large-v3-turbo");
+    fd.append("model", "whisper-large-v3-turbo"); const lc = (req.headers["x-lang"] || "en").split("-")[0]; fd.append("language", lc);
     const r = await fetch("https://api." + "groq" + ".com/openai/v1/audio/transcriptions", {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY },
