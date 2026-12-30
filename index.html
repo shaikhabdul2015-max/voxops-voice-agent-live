@@ -28,7 +28,12 @@
 <button id=injBtn style=padding:9px 12px;border-radius:6px;background:#a855f7;color:#fff;border:none;font-weight:bold>Inject</button>
 </div></div></div>
 <script>
-let curAudio = null, mediaRec = null, audioChunks = [], stopTimer = null;
+const globalAudio = new Audio();
+function primeAudio(){
+  globalAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+  globalAudio.play().then(()=>globalAudio.pause()).catch(()=>{});
+}
+let curAudio = globalAudio, mediaRec = null, audioChunks = [], stopTimer = null;
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
 function playAudio(u){
   if(curAudio) curAudio.pause();
@@ -39,6 +44,7 @@ function playAudio(u){
   curAudio.play().catch(e => { st.innerText = "⚠️ Tap screen to hear audio"; });
 }
 async function send(q){
+  primeAudio();
   if(!q || !q.trim()) return;
   const {voice, name} = getLang();
   const st = document.getElementById("status");
@@ -71,6 +77,7 @@ document.getElementById("injBtn").onclick = async () => {
   document.getElementById("factInp").value = "";
 };
 document.getElementById("speakBtn").onclick = async () => {
+  primeAudio();
   const btn = document.getElementById("speakBtn");
   const st = document.getElementById("status");
   if(mediaRec && mediaRec.state === "recording"){
