@@ -35,9 +35,9 @@ const INSTANT_TRANS = {
   },
   refund: {
     "English": "You can request a full refund within 14 days of purchase with zero cancellation fee.",
-    "हिन्दी": "आप खरीद के 14 दिनों के भीतर बिना किसी शुल्क के पूरा रिफंड प्राप्त कर सकती हैं।",
+    "हिन्दी": "आप खरीद के 14 दिनों के भीतर बिना किसी शुल्क के पूरा रिफंड प्राप्त कर सकते हैं।",
     "मराठी": "तुम्ही खरेदीपासून 14 दिवसांच्या आत कोणत्याही शुल्काशिवाय पूर्ण परतावा मिळवू शकता.",
-    "اردو": "آپ خریداری کے 14 دنوں کے اندر بغیر کسی فیس کے مکمل رقم واپس لے سکتی ہیں۔"
+    "اردو": "آپ خریداری کے 14 دنوں کے اندر بغیر کسی فیس کے مکمل رقم واپس لے سکتے ہیں۔"
   }
 };
 const KB = [
@@ -105,8 +105,8 @@ app.post("/ask", async (req, res) => {
     const data = await r.json();
     const llmMs = (performance.now() - t1).toFixed(0);
     let reply = data.choices?.[0]?.message?.content || context;
-    reply = reply.replace(/سکتا/g, "سکتی").replace(/رہا/g, "رہی").replace(/دیتا/g, "دیتی").replace(/کرتا/g, "کرتی")
-                 .replace(/सकता/g, "सकती").replace(/रहा/g, "रही").replace(/देता/g, "देती").replace(/करता/g, "करती")
+    reply = reply.replace(/دیتا/g, "دیتی").replace(/رہا/g, "رہی").replace(/دیتا/g, "دیتی").replace(/کرتا/g, "کرتی")
+                 .replace(/देता/g, "देती").replace(/रहा/g, "रही").replace(/देता/g, "देती").replace(/करता/g, "करती")
                  .replace(/براہ کرم/g, "مہربانی فرما کر");
     let audioB64 = "";
     try {
