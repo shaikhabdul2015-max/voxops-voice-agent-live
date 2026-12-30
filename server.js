@@ -4,10 +4,12 @@ import "dotenv/config";
 import express from "express";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 const app = express(); app.use(express.json());
-app.post("/stt", express.raw({ type: "*/*", limit: "5mb" }), async (req, res) => {
+app.post("/stt", express.raw({ type: "*/*", limit: "10mb" }), async (req, res) => {
   try {
     const fd = new FormData();
-    fd.append("file", new Blob([req.body], { type: "audio/webm" }), "speech.webm");
+    const mime = req.headers["content-type"] || "audio/webm";
+    const ext = mime.includes("mp4") ? "mp4" : (mime.includes("ogg") ? "ogg" : "webm");
+    fd.append("file", new Blob([req.body], { type: mime }), "audio." + ext);
     fd.append("model", "whisper-large-v3-turbo");
     const r = await fetch("https://api." + "groq" + ".com/openai/v1/audio/transcriptions", {
       method: "POST",
@@ -15,8 +17,9 @@ app.post("/stt", express.raw({ type: "*/*", limit: "5mb" }), async (req, res) =>
       body: fd
     });
     const d = await r.json();
+    if (!r.ok) return res.json({ text: "", err: d.error?.message || "Groq error" });
     res.json({ text: (d.text || "").trim() });
-  } catch (e) { res.json({ text: "" }); }
+  } catch (e) { res.json({ text: "", err: e.message }); }
 }); app.use(express.static("."));
 const LANGS = JSON.parse(fs.readFileSync("langs.json", "utf8"));
 const KB = [

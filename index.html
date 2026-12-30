@@ -64,11 +64,12 @@ document.getElementById("speakBtn").onclick = async () => {
     mediaRec.onstop = async () => {
       stream.getTracks().forEach(t => t.stop());
       st.innerText = "⚡ Transcribing via Groq Whisper AI...";
-      const blob = new Blob(audioChunks, { type: "audio/webm" });
-      const r = await fetch("/stt", { method: "POST", body: blob });
+      const mime = mediaRec.mimeType || "audio/webm";
+      const blob = new Blob(audioChunks, { type: mime });
+      const r = await fetch("/stt", { method: "POST", headers: { "Content-Type": mime }, body: blob });
       const d = await r.json();
       if (d.text) send(d.text);
-      else st.innerText = "⚠️ Could not hear clearly, try again";
+      else st.innerText = "⚠️ " + (d.err || "Could not hear clearly, try again");
     };
     mediaRec.start();
     btn.innerText = "⏹️ Tap to Send";
