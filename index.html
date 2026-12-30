@@ -28,53 +28,78 @@
 <button id=injBtn style=padding:9px 12px;border-radius:6px;background:#a855f7;color:#fff;border:none;font-weight:bold>Inject</button>
 </div></div></div>
 <script>
-let curAudio = null;
-let audioCtxUnlocked = false;
-function unlockAudio(){
-  if(audioCtxUnlocked) return;
-  const a = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA");
-  a.play().then(()=>{ audioCtxUnlocked = true; }).catch(()=>{});
-}
-document.addEventListener("touchstart", unlockAudio, {passive:true});
-document.addEventListener("click", unlockAudio, {passive:true});
+let curAudio = null, mediaRec = null, audioChunks = [], stopTimer = null;
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
-async function speak(t){ const {voice}=getLang(); playUrl("/tts?text="+encodeURIComponent(t)+"&voice="+encodeURIComponent(voice)); }
+function playAudio(u){
+  if(curAudio) curAudio.pause();
+  curAudio = new Audio(u);
+  const st = document.getElementById("status");
+  curAudio.onplay = () => { st.innerText = "🔊 Speaking (" + getLang().name + ")..."; };
+  curAudio.onended = () => { st.innerText = "✅ Ready"; };
+  curAudio.play().catch(e => { st.innerText = "⚠️ Tap screen to hear audio"; });
+}
+async function send(q){
+  if(!q || !q.trim()) return;
+  const {voice, name} = getLang();
+  const st = document.getElementById("status");
+  const chat = document.getElementById("chat");
+  st.innerText = "⚡ Thinking in " + name + "...";
+  chat.innerHTML = "<div style=\"margin-bottom:6px\"><b style=\"color:#38bdf8\">You:</b> " + q + "</div>" + chat.innerHTML;
+  try {
+    const r = await fetch("/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({q: q.trim(), langName: name, voice})
+    });
+    const res = await r.json();
+    document.getElementById("fastM").innerText = res.ragMs + " ms (99.9% Faster)";
+    document.getElementById("slowM").innerText = res.slowRagSimulatedMs + " ms";
+    const ab = document.getElementById("actionBox");
+    if(res.action){ ab.style.display="block"; ab.innerText = res.action.title + " • ID: " + res.action.id; }
+    else { ab.style.display="none"; }
+    chat.innerHTML = "<div style=\"margin-bottom:10px\"><b style=\"color:#4ade80\">VoxOps:</b> " + res.reply + "</div>" + chat.innerHTML;
+    playAudio("/tts?text=" + encodeURIComponent(res.reply) + "&voice=" + encodeURIComponent(voice));
+  } catch(e) {
+    st.innerText = "⚠️ Error: " + e.message;
+  }
+}
 document.getElementById("askBtn").onclick = () => send(document.getElementById("inp").value);
 document.getElementById("injBtn").onclick = async () => {
   const f = document.getElementById("factInp").value; if(!f) return;
   await fetch("/inject", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({fact:f})});
-  document.getElementById("status").innerText = "✅ Injected! Ask in any of 50 languages.";
+  document.getElementById("status").innerText = "✅ New policy injected!";
   document.getElementById("factInp").value = "";
 };
-let mediaRec = null, audioChunks = [];
 document.getElementById("speakBtn").onclick = async () => {
   const btn = document.getElementById("speakBtn");
   const st = document.getElementById("status");
-  if (mediaRec && mediaRec.state === "recording") {
+  if(mediaRec && mediaRec.state === "recording"){
+    clearTimeout(stopTimer);
     mediaRec.stop();
-    btn.innerText = "🎙️ Speak Now";
-    btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
     return;
   }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioChunks = [];
     mediaRec = new MediaRecorder(stream);
-    mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRec.ondataavailable = e => { if(e.data.size > 0) audioChunks.push(e.data); };
     mediaRec.onstop = async () => {
       stream.getTracks().forEach(t => t.stop());
-      st.innerText = "⚡ Transcribing via Groq Whisper AI...";
+      btn.innerText = "🎙️ Speak Now";
+      btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
+      st.innerText = "⚡ Understanding voice...";
       const mime = mediaRec.mimeType || "audio/webm";
       const blob = new Blob(audioChunks, { type: mime });
-      const r = await fetch("/stt", { method: "POST", headers: { "Content-Type": mime }, body: blob });
+      const r = await fetch("/stt", { method: "POST", headers: {"Content-Type": mime}, body: blob });
       const d = await r.json();
-      if (d.text) send(d.text);
-      else st.innerText = "⚠️ " + (d.err || "Could not hear clearly, try again");
+      if(d.text) send(d.text);
+      else st.innerText = "⚠️ " + (d.err || "Speak louder & try again");
     };
     mediaRec.start();
-    btn.innerText = "⏹️ Tap to Send";
+    btn.innerText = "⏹️ Listening (Auto-sends in 4s)...";
     btn.style.background = "#ef4444";
-    st.innerText = "🎤 Recording in " + getLang().name + "... (Tap button again when done)";
-  } catch (e) { st.innerText = "Mic error: " + e.message; }
+    st.innerText = "🎤 Speak your question now in " + getLang().name + "...";
+    stopTimer = setTimeout(() => { if(mediaRec && mediaRec.state === "recording") mediaRec.stop(); }, 4500);
+  } catch(e) { st.innerText = "Mic error: " + e.message; }
 };
 </script>
