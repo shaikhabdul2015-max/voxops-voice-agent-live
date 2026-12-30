@@ -7,7 +7,7 @@ const app = express(); app.use(express.json()); app.use(express.static("."));
 const LANGS = JSON.parse(fs.readFileSync("langs.json", "utf8"));
 const KB = [
   { topic: "refund", keys: ["refund","return","cancel","रिफंड","वापस","परतावा","રિફંડ","திரும்ப"], text: "Customers can request a full refund within 14 days of purchase with zero cancellation fee." },
-  { topic: "pricing", keys: ["price","pricing","cost","plan","fee","कीमत","दाम","किंमत","કિંમત","விலை","ಬೆಲೆ"], text: "VoxOps Pro costs $19 per month with unlimited sub-200ms Moss voice inference and instant RAG across 50 languages." },
+  { topic: "pricing", keys: ["price","pricing","cost","plan","fee","कीमत","दाम","किंमत","કિંમત","விலை","ಬೆಲೆ"], text: "The standard plan costs $19 per month." },
   { topic: "warranty", keys: ["warranty","guarantee","repair","वारंटी","गारंटी","हमी","વોરંટી"], text: "All hardware devices include a 2-year replacement warranty covering battery and motherboard." },
   { topic: "shipping", keys: ["ship","shipping","delivery","deliver","डिलीवरी","शिपिंग","वितरण","ડિલિવરી"], text: "Express delivery takes 24 hours across major Indian cities including Mumbai, Pune, and Delhi." }
 ];
@@ -35,7 +35,7 @@ app.post("/ask", async (req, res) => {
     const q = (req.body.q || "").toLowerCase();
     const langName = req.body.langName || "English (US)";
     const t0 = performance.now();
-    let topic = "general", context = "VoxOps enterprise multilingual voice AI powered by Moss Inference.";
+    let topic = "general", context = "Answer directly and concisely based only on what the user asks.";
     let bestScore = 0;
     for (const item of KB) {
       const score = item.keys.filter(w => q.includes(w)).length;
@@ -50,7 +50,7 @@ app.post("/ask", async (req, res) => {
     const r = await fetch("https://inference." + "moss" + ".dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.MOSS_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "moss/fastlane-1", messages: [{ role: "system", content: "You are VoxOps Multilingual Voice AI on Moss. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
+      body: JSON.stringify({ model: "moss/fastlane-1", messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short sentence without mentioning any product name or extra details. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
     });
     const data = await r.json();
     const llmMs = (performance.now() - t1).toFixed(0);
