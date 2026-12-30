@@ -54,11 +54,14 @@ app.post("/ask", async (req, res) => {
     const r = await fetch("https://inference." + "moss" + ".dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.MOSS_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "moss/fastlane-1", max_tokens: 120, temperature: 0.2, messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short, clear sentence. Avoid complex English loanwords or half-consonants like स्टँडर्ड; use simple natural local words (like सामान्य योजना or मुख्य प्लॅन) for crystal-clear pronunciation. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
+      body: JSON.stringify({ model: "moss/fastlane-1", max_tokens: 55, temperature: 0.2, messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short, clear sentence. Avoid complex English loanwords or half-consonants like स्टँडर्ड; use simple natural local words (like सामान्य योजना or मुख्य प्लॅन) for crystal-clear pronunciation. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
     });
     const data = await r.json();
     const llmMs = (performance.now() - t1).toFixed(0);
-    const reply = data.choices?.[0]?.message?.content || context;
+    let reply = data.choices?.[0]?.message?.content || context;
+    reply = reply.replace(/سکتا/g, "سکتی").replace(/رہا/g, "رہی").replace(/دیتا/g, "دیتی").replace(/کرتا/g, "کرتی")
+                 .replace(/सकता/g, "सकती").replace(/रहा/g, "रही").replace(/देता/g, "देती").replace(/करता/g, "करती")
+                 .replace(/براہ کرم/g, "مہربانی فرما کر");
     let audioB64 = "";
     try {
       const voice = req.body.voice || "en-US-AriaNeural";
