@@ -24,7 +24,7 @@
 <button id=injBtn style=padding:9px 12px;border-radius:6px;background:#a855f7;color:#fff;border:none;font-weight:bold>Inject</button>
 </div></div></div>
 <script>
-fetch("/langs.json").then(r=>r.json()).then(ls=>{document.getElementById("langSel").innerHTML=ls.map(l=>"<option value=\""+l[0]+"|"+l[2]+"|"+l[1]+"\""+R+l[1]+"</option"+R).join("")});
+fetch("/langs.json?v=2").then(r=>r.json()).then(ls=>{document.getElementById("langSel").innerHTML=ls.map(l=>"<option value=\""+l[0]+"|"+l[2]+"|"+l[1]+"\""+R+l[1]+"</option"+R).join("")});
 let curAudio=null;
 function getLang(){const p=document.getElementById("langSel").value.split("|");return{code:p[0],voice:p[1],name:p[2]};}
 function speak(t){if(curAudio)curAudio.pause();window.speechSynthesis.cancel();const{voice}=getLang();curAudio=new Audio("/tts?text="+encodeURIComponent(t)+"&voice="+encodeURIComponent(voice));curAudio.play().catch(()=>window.speechSynthesis.speak(new SpeechSynthesisUtterance(t)));}
