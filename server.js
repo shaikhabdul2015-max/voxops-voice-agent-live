@@ -7,7 +7,7 @@ const app = express(); app.use(express.json()); app.use(express.static("."));
 const LANGS = JSON.parse(fs.readFileSync("langs.json", "utf8"));
 const KB = [
   { topic: "refund", keys: ["refund","return","cancel","रिफंड","वापस","परतावा","રિફંડ","திரும்ப"], text: "Customers can request a full refund within 14 days of purchase with zero cancellation fee." },
-  { topic: "pricing", keys: ["price","pricing","cost","plan","fee","कीमत","दाम","किंमत","કિંમત","விலை","ಬೆಲೆ"], text: "The standard plan costs $19 per month." },
+  { topic: "pricing", keys: ["price","pricing","cost","plan","fee","कीमत","दाम","किंमत","કિંમત","விலை","ಬೆಲೆ"], text: "Plans: Basic (Low-level) Plan costs $9/month, Standard Plan costs $19/month, and Enterprise Plan costs $49/month. Answer ONLY for the specific plan asked." },
   { topic: "warranty", keys: ["warranty","guarantee","repair","वारंटी","गारंटी","हमी","વોરંટી"], text: "All hardware devices include a 2-year replacement warranty covering battery and motherboard." },
   { topic: "shipping", keys: ["ship","shipping","delivery","deliver","डिलीवरी","शिपिंग","वितरण","ડિલિવરી"], text: "Express delivery takes 24 hours across major Indian cities including Mumbai, Pune, and Delhi." }
 ];
