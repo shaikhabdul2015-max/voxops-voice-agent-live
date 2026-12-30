@@ -34,23 +34,7 @@ function unlockAudio(){
 document.addEventListener("touchstart", unlockAudio, {passive:true});
 document.addEventListener("click", unlockAudio, {passive:true});
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
-async function speak(t){
-  if(curAudio) curAudio.pause();
-  const {voice} = getLang();
-  const st = document.getElementById("status");
-  st.innerText = "🎙️ Loading Human HD Voice...";
-  try {
-    const res = await fetch("/tts?text=" + encodeURIComponent(t) + "&voice=" + encodeURIComponent(voice));
-    if(!res.ok) throw new Error("TTS failed");
-    const blob = await res.blob();
-    curAudio = new Audio(URL.createObjectURL(blob));
-    curAudio.onplay = () => { st.innerText = "🔊 Speaking (Human Neural HD)..."; };
-    curAudio.onended = () => { st.innerText = "✅ Ready"; };
-    await curAudio.play();
-  } catch(e) {
-    st.innerText = "⚠️ Tap anywhere on screen to hear audio";
-  }
-}
+async function speak(t){ const {voice}=getLang(); playUrl("/tts?text="+encodeURIComponent(t)+"&voice="+encodeURIComponent(voice)); }
 async function send(q){
   unlockAudio();
   if(!q) return;
@@ -65,13 +49,7 @@ async function send(q){
     if(res.action){ ab.style.display="block"; ab.innerText = res.action.title + " • ID: " + res.action.id; }
     else { ab.style.display="none"; }
     document.getElementById("chat").innerHTML = "<div><b>VoxOps:</b> " + res.reply + "</div>" + document.getElementById("chat").innerHTML;
-    if(res.audioB64){
-      if(curAudio) curAudio.pause();
-      curAudio = new Audio("data:audio/mpeg;base64," + res.audioB64);
-      document.getElementById("status").innerText = "🔊 Speaking (Ultra-Fast HD)...";
-      curAudio.onended = () => { document.getElementById("status").innerText = "✅ Ready"; };
-      await curAudio.play();
-    } else { await speak(res.reply); }
+    speak(res.reply);
   } catch(err) {
     document.getElementById("status").innerText = "Error: " + err.message;
   }

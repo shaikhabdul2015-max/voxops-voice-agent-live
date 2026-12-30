@@ -18,7 +18,7 @@ app.get("/tts", async (req, res) => {
     if (!text) return res.status(400).end();
     const tts = new MsEdgeTTS();
     await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text, { rate: "-4%", pitch: "+2Hz" });
+    const { audioStream } = tts.toStream(text);
     const chunks = [];
     for await (const c of audioStream) chunks.push(c);
     const buf = Buffer.concat(chunks);
@@ -39,7 +39,7 @@ app.post("/ask", async (req, res) => {
     const q = (req.body.q || "").toLowerCase();
     const langName = req.body.langName || "English (US)";
     const t0 = performance.now();
-    let topic = "general", context = "Answer directly and concisely based only on what the user asks.";
+    let topic = "general", context = "Plans: Basic Plan costs $9/month, Standard Plan costs $19/month, and Enterprise Plan costs $49/month.";
     let bestScore = 0;
     for (const item of KB) {
       const score = item.keys.filter(w => q.includes(w)).length;
@@ -67,7 +67,7 @@ app.post("/ask", async (req, res) => {
       const voice = req.body.voice || "en-US-AriaNeural";
       const tts = new MsEdgeTTS();
       await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-      const { audioStream } = tts.toStream(reply.slice(0, 350), { rate: "-5%" });
+      const { audioStream } = tts.toStream(text), { rate: "-5%" });
       const chunks = [];
       for await (const c of audioStream) chunks.push(c);
       audioB64 = Buffer.concat(chunks).toString("base64");
