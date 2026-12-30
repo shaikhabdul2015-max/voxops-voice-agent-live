@@ -67,7 +67,7 @@ app.post("/ask", async (req, res) => {
       const voice = req.body.voice || "en-US-AriaNeural";
       const tts = new MsEdgeTTS();
       await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-      const { audioStream } = tts.toStream(text), { rate: "-5%" });
+      const { audioStream } = tts.toStream(text);
       const chunks = [];
       for await (const c of audioStream) chunks.push(c);
       audioB64 = Buffer.concat(chunks).toString("base64");
