@@ -3,7 +3,7 @@ const L = String.fromCharCode(60), R = String.fromCharCode(62);
 import "dotenv/config";
 import express from "express";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
-const app = express(); app.use(express.json());
+const app = express(); app.use(express.json()); app.use(express.static("."));
 const LANGS = JSON.parse(fs.readFileSync("langs.json", "utf8"));
 const KB = [
   { topic: "refund", keys: ["refund","return","cancel","रिफंड","वापस","परतावा","રિફંડ","திரும்ப"], text: "Customers can request a full refund within 14 days of purchase with zero cancellation fee." },
@@ -91,5 +91,5 @@ app.get("/ui.js", (req, res) => {
     document.getElementById("speakBtn").onclick = () => { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR){ document.getElementById("status").innerText = "Use Ask box"; return; } const rec = new SR(); const { code, name } = getLang(); rec.lang = code; document.getElementById("status").innerText = "Listening in " + name + "..."; rec.onresult = (e) => send(e.results[0][0].transcript); rec.onerror = (e) => { document.getElementById("status").innerText = "Mic: " + e.error; }; rec.start(); };
   `);
 });
-app.get("/", (req,res)=>res.type("html").send("<!doctype html><meta name=viewport content=width=device-width,initial-scale=1><body><script src=/ui.js></script></body>")); // (req, res) => res.type("html").send(L+"meta name=viewport content=width=device-width,initial-scale=1"+R+L+"script src=/ui.js"+R+L+"/script"+R));
+app.get("/", (req, res) => res.sendFile(process.cwd() + "/index.html"));
 app.listen(8080, () => console.log("VOXOPS_50_LANGUAGES_LIVE_8080"));
