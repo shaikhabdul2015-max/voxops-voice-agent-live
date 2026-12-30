@@ -17,7 +17,7 @@ app.get("/tts", async (req, res) => {
     const voice = req.query.voice || "en-US-AriaNeural";
     if (!text) return res.status(400).end();
     const tts = new MsEdgeTTS();
-    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_48KHZ_96KBITRATE_MONO_MP3);
     const { audioStream } = tts.toStream(text);
     const chunks = [];
     for await (const c of audioStream) chunks.push(c);
