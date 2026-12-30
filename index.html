@@ -46,15 +46,34 @@ document.getElementById("injBtn").onclick = async () => {
   document.getElementById("status").innerText = "✅ Injected! Ask in any of 50 languages.";
   document.getElementById("factInp").value = "";
 };
-let activeRec = null; document.getElementById("speakBtn").onclick = () => { if(activeRec){ activeRec.stop(); activeRec=null; return; }
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ document.getElementById("status").innerText = "Use Ask box below"; return; }
-  const rec = new SR();
-  const {code, name} = getLang();
-  rec.lang = code;
-  document.getElementById("status").innerText = "🎤 Listening in " + name + "...";
-  rec.onresult = (e) => send(e.results[0][0].transcript);
-  rec.onerror = (e) => { document.getElementById("status").innerText = "Mic: " + e.error; };
-  rec.interimResults=false; rec.onspeechend=()=>rec.stop(); activeRec = rec; rec.onend = () => { activeRec = null; }; rec.start();
+let mediaRec = null, audioChunks = [];
+document.getElementById("speakBtn").onclick = async () => {
+  const btn = document.getElementById("speakBtn");
+  const st = document.getElementById("status");
+  if (mediaRec && mediaRec.state === "recording") {
+    mediaRec.stop();
+    btn.innerText = "🎙️ Speak Now";
+    btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRec = new MediaRecorder(stream);
+    mediaRec.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      st.innerText = "⚡ Transcribing via Groq Whisper AI...";
+      const blob = new Blob(audioChunks, { type: "audio/webm" });
+      const r = await fetch("/stt", { method: "POST", body: blob });
+      const d = await r.json();
+      if (d.text) send(d.text);
+      else st.innerText = "⚠️ Could not hear clearly, try again";
+    };
+    mediaRec.start();
+    btn.innerText = "⏹️ Tap to Send";
+    btn.style.background = "#ef4444";
+    st.innerText = "🎤 Recording in " + getLang().name + "... (Tap button again when done)";
+  } catch (e) { st.innerText = "Mic error: " + e.message; }
 };
 </script>

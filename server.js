@@ -3,7 +3,21 @@ const L = String.fromCharCode(60), R = String.fromCharCode(62);
 import "dotenv/config";
 import express from "express";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
-const app = express(); app.use(express.json()); app.use(express.static("."));
+const app = express(); app.use(express.json());
+app.post("/stt", express.raw({ type: "*/*", limit: "5mb" }), async (req, res) => {
+  try {
+    const fd = new FormData();
+    fd.append("file", new Blob([req.body], { type: "audio/webm" }), "speech.webm");
+    fd.append("model", "whisper-large-v3-turbo");
+    const r = await fetch("https://api." + "groq" + ".com/openai/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY },
+      body: fd
+    });
+    const d = await r.json();
+    res.json({ text: (d.text || "").trim() });
+  } catch (e) { res.json({ text: "" }); }
+}); app.use(express.static("."));
 const LANGS = JSON.parse(fs.readFileSync("langs.json", "utf8"));
 const KB = [
   { topic: "refund", keys: ["refund","return","cancel","रिफंड","वापस","परतावा","રિફંડ","திரும்ப"], text: "Customers can request a full refund within 14 days of purchase with zero cancellation fee." },
