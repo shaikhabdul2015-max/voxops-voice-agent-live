@@ -54,12 +54,22 @@ app.post("/ask", async (req, res) => {
     const r = await fetch("https://inference." + "moss" + ".dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.MOSS_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "moss/fastlane-1", messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short, clear sentence. Avoid complex English loanwords or half-consonants like स्टँडर्ड; use simple natural local words (like सामान्य योजना or मुख्य प्लॅन) for crystal-clear pronunciation. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
+      body: JSON.stringify({ model: "moss/fastlane-1", max_tokens: 45, messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short, clear sentence. Avoid complex English loanwords or half-consonants like स्टँडर्ड; use simple natural local words (like सामान्य योजना or मुख्य प्लॅन) for crystal-clear pronunciation. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
     });
     const data = await r.json();
     const llmMs = (performance.now() - t1).toFixed(0);
     const reply = data.choices?.[0]?.message?.content || context;
-    res.json({ reply, ragMs, slowRagSimulatedMs, llmMs, topic, action });
+    let audioB64 = "";
+    try {
+      const voice = req.body.voice || "en-US-AriaNeural";
+      const tts = new MsEdgeTTS();
+      await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+      const { audioStream } = tts.toStream(reply.slice(0, 350), { rate: "-5%" });
+      const chunks = [];
+      for await (const c of audioStream) chunks.push(c);
+      audioB64 = Buffer.concat(chunks).toString("base64");
+    } catch (e) {}
+    res.json({ reply, ragMs, slowRagSimulatedMs, llmMs, topic, action, audioB64 });
   } catch (e) { res.json({ reply: "Error: " + e.message, ragMs: "0.1", slowRagSimulatedMs: 1450, llmMs: "0", topic: "error", action: null }); }
 });
 app.get("/ui.js", (req, res) => {
