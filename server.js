@@ -83,7 +83,7 @@ app.post("/ask", async (req, res) => {
     let bestScore = 0;
     for (const item of KB) {
       const score = item.keys.filter(w => q.includes(w)).length;
-      if (score > bestScore) { bestScore = score; topic = item.topic; context = item.text; }
+      if (score > bestScore) { bestScore = score; topic = (item.topic === "pricing") ? ((q.includes("basic") || q.includes("low") || q.includes("बेसिक") || q.includes("بیسک") || q.includes("कम") || q.includes("कमी")) ? "basic_pricing" : "standard_pricing") : item.topic; context = item.text; }
     }
     const ragMs = Math.max(0.04, performance.now() - t0).toFixed(2);
     const slowRagSimulatedMs = (1380 + Math.floor(Math.random() * 240));
