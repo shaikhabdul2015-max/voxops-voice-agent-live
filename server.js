@@ -105,8 +105,8 @@ app.post("/ask", async (req, res) => {
     const data = await r.json();
     const llmMs = (performance.now() - t1).toFixed(0);
     let reply = data.choices?.[0]?.message?.content || context;
-    reply = reply.replace(/دیتا/g, "دیتی").replace(/رہا/g, "رہی").replace(/دیتا/g, "دیتی").replace(/کرتا/g, "کرتی")
-                 .replace(/देता/g, "देती").replace(/रहा/g, "रही").replace(/देता/g, "देती").replace(/करता/g, "करती").replace(/प्रति माह/g, "प्रति महीने").replace(/माह/g, "महीने").replace(/खरीददारी/g, "खरीद").replace(/शुल्क/g, "शुल्क")
+    reply = reply.replace(/دیتا/g, "دیتی").replace(/سکتا ہوں/g, "سکتی ہوں").replace(/رہا ہوں/g, "رہی ہوں").replace(/رہا/g, "رہی").replace(/دیتا/g, "دیتی").replace(/سکتا ہوں/g, "سکتی ہوں").replace(/رہا ہوں/g, "رہی ہوں").replace(/کرتا/g, "کرتی")
+                 .replace(/देता/g, "देती").replace(/सकता हूँ/g, "सकती हूँ").replace(/रहा हूँ/g, "रही हूँ").replace(/रहा/g, "रही").replace(/देता/g, "देती").replace(/सकता हूँ/g, "सकती हूँ").replace(/रहा हूँ/g, "रही हूँ").replace(/करता/g, "करती").replace(/प्रति माह/g, "प्रति महीने").replace(/माह/g, "महीने").replace(/खरीददारी/g, "खरीद").replace(/शुल्क/g, "शुल्क")
                  .replace(/براہ کرم/g, "مہربانی فرما کر");
     let audioB64 = "";
     try {

@@ -29,38 +29,43 @@
 </div></div></div>
 <script>
 const globalAudio = new Audio();
-let mediaRec = null, audioChunks = [], stopTimer = null, bargeStream = null, bargeTimer = null;
+let mediaRec = null, audioChunks = [], stopTimer = null, persistentStream = null, bargeTimer = null, audioCtx = null;
 
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
 
+async function ensureMic(){
+  if(persistentStream && persistentStream.active) return persistentStream;
+  persistentStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  return persistentStream;
+}
+
 function stopBargeDetector(){
   if(bargeTimer){ clearInterval(bargeTimer); bargeTimer = null; }
-  if(bargeStream){ bargeStream.getTracks().forEach(t => t.stop()); bargeStream = null; }
 }
 
 async function startBargeDetector(){
   stopBargeDetector();
   try {
-    bargeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const src = ctx.createMediaStreamSource(bargeStream);
-    const analyser = ctx.createAnalyser();
+    const stream = await ensureMic();
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") await audioCtx.resume();
+    const src = audioCtx.createMediaStreamSource(stream);
+    const analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
     src.connect(analyser);
     const data = new Uint8Array(analyser.frequencyBinCount);
     let loudFrames = 0;
     bargeTimer = setInterval(() => {
-      if(globalAudio.paused){ stopBargeDetector(); ctx.close(); return; }
+      if(globalAudio.paused){ stopBargeDetector(); return; }
       analyser.getByteFrequencyData(data);
       const avg = data.reduce((a,b)=>a+b,0) / data.length;
-      if(avg > 38) loudFrames++; else loudFrames = 0;
-      if(loudFrames >= 4){
+      if(avg > 28) loudFrames++; else loudFrames = 0;
+      if(loudFrames >= 3){
         stopBargeDetector();
-        ctx.close();
         globalAudio.pause();
         startListening();
       }
-    }, 100);
+    }, 80);
   } catch(e) {}
 }
 
@@ -71,10 +76,10 @@ function playAudio(u){
   const st = document.getElementById("status");
   const btn = document.getElementById("speakBtn");
   globalAudio.onplay = () => {
-    st.innerText = "🔊 Speaking... (Speak or tap to interrupt)";
+    st.innerText = "🔊 Speaking... (Just speak to interrupt)";
     btn.innerText = "✋ Interrupt & Speak";
     btn.style.background = "linear-gradient(90deg,#f59e0b,#d97706)";
-    setTimeout(() => { if(!globalAudio.paused) startBargeDetector(); }, 600);
+    setTimeout(() => { if(!globalAudio.paused) startBargeDetector(); }, 400);
   };
   globalAudio.onended = () => {
     stopBargeDetector();
@@ -122,12 +127,11 @@ async function startListening(){
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await ensureMic();
     audioChunks = [];
     mediaRec = new MediaRecorder(stream);
     mediaRec.ondataavailable = e => { if(e.data.size > 0) audioChunks.push(e.data); };
     mediaRec.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
       btn.innerText = "🎙️ Speak Now";
       btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
       st.innerText = "⚡ Understanding voice...";
@@ -142,7 +146,7 @@ async function startListening(){
     btn.innerText = "⏹️ Listening (Auto-sends in 4s)...";
     btn.style.background = "#ef4444";
     st.innerText = "🎤 Listening now in " + getLang().name + "...";
-    stopTimer = setTimeout(() => { if(mediaRec && mediaRec.state === "recording") mediaRec.stop(); }, 4500);
+    stopTimer = setTimeout(() => { if(mediaRec && mediaRec.state === "recording") mediaRec.stop(); }, 4200);
   } catch(e) { st.innerText = "Mic error: " + e.message; }
 }
 
