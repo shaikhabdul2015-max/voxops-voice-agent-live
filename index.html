@@ -29,9 +29,19 @@
 </div></div></div>
 <script>
 const globalAudio = new Audio();
+let mediaRec = null, audioChunks = [], stopTimer = null;
 function primeAudio(){}
+function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
+function playAudio(u){
+  globalAudio.pause();
+  globalAudio.src = u;
+  const st = document.getElementById("status");
+  st.innerText = "🔊 Speaking (" + getLang().name + ")...";
+  globalAudio.onended = () => { st.innerText = "✅ Ready"; };
+  globalAudio.onerror = () => { st.innerText = "⚠️ Audio retry..."; };
+  globalAudio.play().catch(() => { st.innerText = "⚠️ Tap screen to hear audio"; });
+}
 async function send(q){
-  primeAudio();
   if(!q || !q.trim()) return;
   const {voice, name} = getLang();
   const st = document.getElementById("status");
@@ -64,7 +74,6 @@ document.getElementById("injBtn").onclick = async () => {
   document.getElementById("factInp").value = "";
 };
 document.getElementById("speakBtn").onclick = async () => {
-  primeAudio();
   const btn = document.getElementById("speakBtn");
   const st = document.getElementById("status");
   if(mediaRec && mediaRec.state === "recording"){
@@ -97,4 +106,3 @@ document.getElementById("speakBtn").onclick = async () => {
   } catch(e) { st.innerText = "Mic error: " + e.message; }
 };
 </script>
-<script>(function(){let cur=null,ctx=null,st=null,tm=null;const OrigAudio=window.Audio;function stopM(){if(tm){clearInterval(tm);tm=null;}if(st){st.getTracks().forEach(t=>t.stop());st=null;}if(ctx){ctx.close().catch(()=>{});ctx=null;}}async function startM(a){stopM();try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new(window.AudioContext||window.webkitAudioContext)();const s=ctx.createMediaStreamSource(st),an=ctx.createAnalyser();an.fftSize=256;s.connect(an);const d=new Uint8Array(an.frequencyBinCount);let l=0;tm=setInterval(()=>{if(!a||a.paused){stopM();return;}an.getByteFrequencyData(d);const avg=d.reduce((x,y)=>x+y,0)/d.length;if(avg>40)l++;else l=0;if(l>=3){a.pause();a.currentTime=0;stopM();const el=document.getElementById("status");if(el)el.innerText="🛑 Interrupted! Listening...";const mic=document.getElementById("micBtn");if(mic)setTimeout(()=>mic.click(),150);}},80);}catch(e){}}window.Audio=function(u){if(cur){cur.pause();}const a=new OrigAudio(u);cur=a;a.addEventListener("play",()=>startM(a));a.addEventListener("ended",stopM);a.addEventListener("error",stopM);return a;};})();</script>
