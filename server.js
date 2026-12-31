@@ -106,7 +106,7 @@ app.post("/ask", async (req, res) => {
     const llmMs = (performance.now() - t1).toFixed(0);
     let reply = data.choices?.[0]?.message?.content || context;
     reply = reply.replace(/دیتا/g, "دیتی").replace(/رہا/g, "رہی").replace(/دیتا/g, "دیتی").replace(/کرتا/g, "کرتی")
-                 .replace(/देता/g, "देती").replace(/रहा/g, "रही").replace(/देता/g, "देती").replace(/करता/g, "करती")
+                 .replace(/देता/g, "देती").replace(/रहा/g, "रही").replace(/देता/g, "देती").replace(/करता/g, "करती").replace(/प्रति माह/g, "प्रति महीने").replace(/माह/g, "महीने").replace(/खरीददारी/g, "खरीद").replace(/शुल्क/g, "शुल्क")
                  .replace(/براہ کرم/g, "مہربانی فرما کر");
     let audioB64 = "";
     try {
