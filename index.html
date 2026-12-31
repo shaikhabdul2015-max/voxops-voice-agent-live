@@ -30,16 +30,6 @@
 <script>
 const globalAudio = new Audio();
 function primeAudio(){}
-let curAudio = globalAudio, mediaRec = null, audioChunks = [], stopTimer = null;
-function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
-function playAudio(u){
-  if(curAudio) curAudio.pause();
-  curAudio = new Audio(u);
-  const st = document.getElementById("status");
-  curAudio.onplay = () => { st.innerText = "🔊 Speaking (" + getLang().name + ")..."; };
-  curAudio.onended = () => { st.innerText = "✅ Ready"; };
-  curAudio.play().catch(e => { st.innerText = "⚠️ Tap screen to hear audio"; });
-}
 async function send(q){
   primeAudio();
   if(!q || !q.trim()) return;
