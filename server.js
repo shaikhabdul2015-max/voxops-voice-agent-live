@@ -100,13 +100,13 @@ app.post("/ask", async (req, res) => {
     const r = await fetch("https://inference." + "moss" + ".dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.MOSS_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "moss/fastlane-1", max_tokens: 55, temperature: 0.2, messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short, clear sentence. Avoid complex English loanwords or half-consonants like स्टँडर्ड; use simple natural local words (like सामान्य योजना or मुख्य प्लॅन) for crystal-clear pronunciation. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
+      body: JSON.stringify({ model: "moss/fastlane-1", max_tokens: 180, temperature: 0.2, messages: [{ role: "system", content: "Answer ONLY what is asked in 1 short, clear sentence. Avoid complex English loanwords or half-consonants like स्टँडर्ड; use simple natural local words (like सामान्य योजना or मुख्य प्लॅन) for crystal-clear pronunciation. Reply strictly in " + langName + " using native script. Context (" + ragMs + "ms): " + context + ". " + (action ? ("Confirm " + action.title + " (" + action.id + "). ") : "") + "1 short sentence." }, { role: "user", content: req.body.q }] })
     });
     const data = await r.json();
     const llmMs = (performance.now() - t1).toFixed(0);
     let reply = data.choices?.[0]?.message?.content || context;
-    reply = reply.replace(/دیتا/g, "دیتی").replace(/سکتا ہوں/g, "سکتی ہوں").replace(/رہا ہوں/g, "رہی ہوں").replace(/رہا/g, "رہی").replace(/دیتا/g, "دیتی").replace(/سکتا ہوں/g, "سکتی ہوں").replace(/رہا ہوں/g, "رہی ہوں").replace(/کرتا/g, "کرتی")
-                 .replace(/देता/g, "देती").replace(/सकता हूँ/g, "सकती हूँ").replace(/रहा हूँ/g, "रही हूँ").replace(/रहा/g, "रही").replace(/देता/g, "देती").replace(/सकता हूँ/g, "सकती हूँ").replace(/रहा हूँ/g, "रही हूँ").replace(/करता/g, "करती").replace(/प्रति माह/g, "प्रति महीने").replace(/माह/g, "महीने").replace(/खरीददारी/g, "खरीद").replace(/शुल्क/g, "शुल्क")
+    reply = reply.replace(/دیتا ہوں/g, "دیتی ہوں").replace(/سکتا ہوں/g, "سکتی ہوں").replace(/رہا ہوں/g, "رہی ہوں").replace(/رہا/g, "رہی").replace(/دیتا ہوں/g, "دیتی ہوں").replace(/سکتا ہوں/g, "سکتی ہوں").replace(/رہا ہوں/g, "رہی ہوں").replace(/کرتا/g, "کرتی")
+                 .replace(/देता हूँ/g, "देती हूँ").replace(/सकता हूँ/g, "सकती हूँ").replace(/रहा हूँ/g, "रही हूँ").replace(/रहा/g, "रही").replace(/देता हूँ/g, "देती हूँ").replace(/सकता हूँ/g, "सकती हूँ").replace(/रहा हूँ/g, "रही हूँ").replace(/करता/g, "करती").replace(/प्रति माह/g, "प्रति महीने").replace(/माह/g, "महीने").replace(/खरीददारी/g, "खरीद").replace(/शुल्क/g, "शुल्क")
                  .replace(/براہ کرم/g, "مہربانی فرما کر");
     let audioB64 = "";
     try {
