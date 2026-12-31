@@ -29,18 +29,62 @@
 </div></div></div>
 <script>
 const globalAudio = new Audio();
-let mediaRec = null, audioChunks = [], stopTimer = null;
-function primeAudio(){}
+let mediaRec = null, audioChunks = [], stopTimer = null, bargeStream = null, bargeTimer = null;
+
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
+
+function stopBargeDetector(){
+  if(bargeTimer){ clearInterval(bargeTimer); bargeTimer = null; }
+  if(bargeStream){ bargeStream.getTracks().forEach(t => t.stop()); bargeStream = null; }
+}
+
+async function startBargeDetector(){
+  stopBargeDetector();
+  try {
+    bargeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = ctx.createMediaStreamSource(bargeStream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    let loudFrames = 0;
+    bargeTimer = setInterval(() => {
+      if(globalAudio.paused){ stopBargeDetector(); ctx.close(); return; }
+      analyser.getByteFrequencyData(data);
+      const avg = data.reduce((a,b)=>a+b,0) / data.length;
+      if(avg > 38) loudFrames++; else loudFrames = 0;
+      if(loudFrames >= 4){
+        stopBargeDetector();
+        ctx.close();
+        globalAudio.pause();
+        startListening();
+      }
+    }, 100);
+  } catch(e) {}
+}
+
 function playAudio(u){
   globalAudio.pause();
+  stopBargeDetector();
   globalAudio.src = u;
   const st = document.getElementById("status");
-  st.innerText = "🔊 Speaking (" + getLang().name + ")...";
-  globalAudio.onended = () => { st.innerText = "✅ Ready"; };
-  globalAudio.onerror = () => { st.innerText = "⚠️ Audio retry..."; };
+  const btn = document.getElementById("speakBtn");
+  globalAudio.onplay = () => {
+    st.innerText = "🔊 Speaking... (Speak or tap to interrupt)";
+    btn.innerText = "✋ Interrupt & Speak";
+    btn.style.background = "linear-gradient(90deg,#f59e0b,#d97706)";
+    setTimeout(() => { if(!globalAudio.paused) startBargeDetector(); }, 600);
+  };
+  globalAudio.onended = () => {
+    stopBargeDetector();
+    st.innerText = "✅ Ready";
+    btn.innerText = "🎙️ Speak Now";
+    btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
+  };
   globalAudio.play().catch(() => { st.innerText = "⚠️ Tap screen to hear audio"; });
 }
+
 async function send(q){
   if(!q || !q.trim()) return;
   const {voice, name} = getLang();
@@ -66,14 +110,10 @@ async function send(q){
     st.innerText = "⚠️ Error: " + e.message;
   }
 }
-document.getElementById("askBtn").onclick = () => send(document.getElementById("inp").value);
-document.getElementById("injBtn").onclick = async () => {
-  const f = document.getElementById("factInp").value; if(!f) return;
-  await fetch("/inject", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({fact:f})});
-  document.getElementById("status").innerText = "✅ New policy injected!";
-  document.getElementById("factInp").value = "";
-};
-document.getElementById("speakBtn").onclick = async () => {
+
+async function startListening(){
+  globalAudio.pause();
+  stopBargeDetector();
   const btn = document.getElementById("speakBtn");
   const st = document.getElementById("status");
   if(mediaRec && mediaRec.state === "recording"){
@@ -101,8 +141,17 @@ document.getElementById("speakBtn").onclick = async () => {
     mediaRec.start();
     btn.innerText = "⏹️ Listening (Auto-sends in 4s)...";
     btn.style.background = "#ef4444";
-    st.innerText = "🎤 Speak your question now in " + getLang().name + "...";
+    st.innerText = "🎤 Listening now in " + getLang().name + "...";
     stopTimer = setTimeout(() => { if(mediaRec && mediaRec.state === "recording") mediaRec.stop(); }, 4500);
   } catch(e) { st.innerText = "Mic error: " + e.message; }
+}
+
+document.getElementById("askBtn").onclick = () => { globalAudio.pause(); stopBargeDetector(); send(document.getElementById("inp").value); };
+document.getElementById("injBtn").onclick = async () => {
+  const f = document.getElementById("factInp").value; if(!f) return;
+  await fetch("/inject", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({fact:f})});
+  document.getElementById("status").innerText = "✅ New policy injected!";
+  document.getElementById("factInp").value = "";
 };
+document.getElementById("speakBtn").onclick = () => startListening();
 </script>
