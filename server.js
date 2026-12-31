@@ -94,7 +94,8 @@ app.post("/ask", async (req, res) => {
     let action = null;
     if (q.includes("book") || q.includes("demo") || q.includes("डेमो") || q.includes("बुक")) action = { title: "Enterprise Demo Booked", id: "DEMO-" + Math.floor(1000 + Math.random() * 9000) };
     else if (q.includes("cancel") || q.includes("ticket") || q.includes("order") || q.includes("ऑर्डर")) action = { title: "Instant Refund Ticket", id: "RFND-" + Math.floor(1000 + Math.random() * 9000) };
-    if (bestScore > 0 && INSTANT_TRANS[topic]) {
+    const isSpecificPlan = /\b(basic|standard|enterprise)\b|बेसिक|स्टैंडर्ड|सामान्य|एंटरप्राइज/i.test(q);
+    if (bestScore > 0 && INSTANT_TRANS[topic] && !(topic === "pricing" && isSpecificPlan)) {
       const matchKey = Object.keys(INSTANT_TRANS[topic]).find(k => langName.includes(k));
       if (matchKey) {
         return res.json({ reply: INSTANT_TRANS[topic][matchKey], ragMs, slowRagSimulatedMs, llmMs: "0", topic, action });
