@@ -1,3 +1,7 @@
+import path from "path";
+import { fileURLToPath } from "url";
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 import fs from "fs";
 const L = String.fromCharCode(60), R = String.fromCharCode(62);
 import "dotenv/config";
@@ -20,8 +24,8 @@ app.post("/stt", express.raw({ type: "*/*", limit: "10mb" }), async (req, res) =
     if (!r.ok) return res.json({ text: "", err: d.error?.message || "Groq error" });
     res.json({ text: (d.text || "").trim() });
   } catch (e) { res.json({ text: "", err: e.message }); }
-}); app.use(express.static("."));
-const LANGS = JSON.parse(fs.readFileSync("langs.json", "utf8"));
+}); app.use(express.static(__dirname));
+const LANGS = JSON.parse(fs.readFileSync(path.join(__dirname, "langs.json"), "utf8"));
 const AUDIO_CACHE = new Map();
 const INSTANT_TRANS = {
   pricing: {
@@ -154,5 +158,6 @@ app.get("/ui.js", (req, res) => {
     document.getElementById("speakBtn").onclick = () => { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if(!SR){ document.getElementById("status").innerText = "Use Ask box"; return; } const rec = new SR(); const { code, name } = getLang(); rec.lang = code; document.getElementById("status").innerText = "Listening in " + name + "..."; rec.onresult = (e) => send(e.results[0][0].transcript); rec.onerror = (e) => { document.getElementById("status").innerText = "Mic: " + e.error; }; rec.start(); };
   `);
 });
-app.get("/", (req, res) => res.sendFile(process.cwd() + "/index.html"));
-app.listen(8080, () => console.log("VOXOPS_50_LANGUAGES_LIVE_8080"));
+app.get("/", (req, res) => res.sendFile(path.join(__dirname, "index.html")));
+if (!process.env.VERCEL) { app.listen(8080, () => console.log("VOXOPS_50_LANGUAGES_LIVE_8080")); }
+export default app;
