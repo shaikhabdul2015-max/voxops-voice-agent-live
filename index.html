@@ -59,8 +59,8 @@ async function startBargeDetector(){
       if(globalAudio.paused){ stopBargeDetector(); return; }
       analyser.getByteFrequencyData(data);
       const avg = data.reduce((a,b)=>a+b,0) / data.length;
-      if(avg > 14) loudFrames++; else loudFrames = 0;
-      if(loudFrames >= 2){
+      if(avg > 34) loudFrames++; else loudFrames = 0;
+      if(loudFrames >= 4){
         stopBargeDetector();
         globalAudio.pause();
         startListening();
@@ -79,7 +79,7 @@ function playAudio(u){
     st.innerText = "🔊 Speaking... (Just speak to interrupt)";
     btn.innerText = "✋ Interrupt & Speak";
     btn.style.background = "linear-gradient(90deg,#f59e0b,#d97706)";
-    setTimeout(() => { if(!globalAudio.paused) startBargeDetector(); }, 200);
+    setTimeout(() => { if(!globalAudio.paused) startBargeDetector(); }, 800);
   };
   globalAudio.onended = () => {
     stopBargeDetector();
