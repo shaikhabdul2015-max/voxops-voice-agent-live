@@ -59,8 +59,8 @@ async function startBargeDetector(){
       if(globalAudio.paused){ stopBargeDetector(); return; }
       analyser.getByteFrequencyData(data);
       const avg = data.reduce((a,b)=>a+b,0) / data.length;
-      if(avg > 28) loudFrames++; else loudFrames = 0;
-      if(loudFrames >= 3){
+      if(avg > 14) loudFrames++; else loudFrames = 0;
+      if(loudFrames >= 2){
         stopBargeDetector();
         globalAudio.pause();
         startListening();
@@ -79,13 +79,15 @@ function playAudio(u){
     st.innerText = "🔊 Speaking... (Just speak to interrupt)";
     btn.innerText = "✋ Interrupt & Speak";
     btn.style.background = "linear-gradient(90deg,#f59e0b,#d97706)";
-    setTimeout(() => { if(!globalAudio.paused) startBargeDetector(); }, 400);
+    setTimeout(() => { if(!globalAudio.paused) startBargeDetector(); }, 200);
   };
   globalAudio.onended = () => {
     stopBargeDetector();
-    st.innerText = "✅ Ready";
-    btn.innerText = "🎙️ Speak Now";
-    btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
+    if(persistentStream && persistentStream.active){ startListening(); } else {
+      st.innerText = "✅ Ready";
+      btn.innerText = "🎙️ Speak Now";
+      btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
+    }
   };
   globalAudio.play().catch(() => { st.innerText = "⚠️ Tap screen to hear audio"; });
 }
