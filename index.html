@@ -29,65 +29,24 @@
 </div></div></div>
 <script>
 const globalAudio = new Audio();
-let mediaRec = null, audioChunks = [], stopTimer = null, persistentStream = null, bargeTimer = null, audioCtx = null;
+let mediaRec = null, audioChunks = [], stopTimer = null;
 
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
 
-async function ensureMic(){
-  if(persistentStream && persistentStream.active) return persistentStream;
-  persistentStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  return persistentStream;
-}
-
-function stopBargeDetector(){
-  if(bargeTimer){ clearInterval(bargeTimer); bargeTimer = null; }
-}
-
-async function startBargeDetector(){
-  stopBargeDetector();
-  try {
-    const stream = await ensureMic();
-    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if(audioCtx.state === "suspended") await audioCtx.resume();
-    const src = audioCtx.createMediaStreamSource(stream);
-    const analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 256;
-    src.connect(analyser);
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    let loudFrames = 0;
-    bargeTimer = setInterval(() => {
-      if(globalAudio.paused){ stopBargeDetector(); return; }
-      analyser.getByteFrequencyData(data);
-      const avg = data.reduce((a,b)=>a+b,0) / data.length;
-      if(avg > 34) loudFrames++; else loudFrames = 0;
-      if(loudFrames >= 4){
-        stopBargeDetector();
-        globalAudio.pause();
-        startListening();
-      }
-    }, 80);
-  } catch(e) {}
-}
-
 function playAudio(u){
   globalAudio.pause();
-  stopBargeDetector();
   globalAudio.src = u;
   const st = document.getElementById("status");
   const btn = document.getElementById("speakBtn");
   globalAudio.onplay = () => {
-    st.innerText = "🔊 Speaking... (Just speak to interrupt)";
+    st.innerText = "🔊 Speaking in " + getLang().name + "...";
     btn.innerText = "✋ Interrupt & Speak";
     btn.style.background = "linear-gradient(90deg,#f59e0b,#d97706)";
-    setTimeout(() => { if(!globalAudio.paused) startBargeDetector(); }, 800);
   };
   globalAudio.onended = () => {
-    stopBargeDetector();
-    if(persistentStream && persistentStream.active){ startListening(); } else {
-      st.innerText = "✅ Ready";
-      btn.innerText = "🎙️ Speak Now";
-      btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
-    }
+    st.innerText = "✅ Ready";
+    btn.innerText = "🎙️ Speak Now";
+    btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
   };
   globalAudio.play().catch(() => { st.innerText = "⚠️ Tap screen to hear audio"; });
 }
@@ -120,7 +79,6 @@ async function send(q){
 
 async function startListening(){
   globalAudio.pause();
-  stopBargeDetector();
   const btn = document.getElementById("speakBtn");
   const st = document.getElementById("status");
   if(mediaRec && mediaRec.state === "recording"){
@@ -129,11 +87,12 @@ async function startListening(){
     return;
   }
   try {
-    const stream = await ensureMic();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioChunks = [];
     mediaRec = new MediaRecorder(stream);
     mediaRec.ondataavailable = e => { if(e.data.size > 0) audioChunks.push(e.data); };
     mediaRec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
       btn.innerText = "🎙️ Speak Now";
       btn.style.background = "linear-gradient(90deg,#22c55e,#10b981)";
       st.innerText = "⚡ Understanding voice...";
@@ -148,11 +107,11 @@ async function startListening(){
     btn.innerText = "⏹️ Listening (Auto-sends in 4s)...";
     btn.style.background = "#ef4444";
     st.innerText = "🎤 Listening now in " + getLang().name + "...";
-    stopTimer = setTimeout(() => { if(mediaRec && mediaRec.state === "recording") mediaRec.stop(); }, 4200);
+    stopTimer = setTimeout(() => { if(mediaRec && mediaRec.state === "recording") mediaRec.stop(); }, 4500);
   } catch(e) { st.innerText = "Mic error: " + e.message; }
 }
 
-document.getElementById("askBtn").onclick = () => { globalAudio.pause(); stopBargeDetector(); send(document.getElementById("inp").value); };
+document.getElementById("askBtn").onclick = () => { globalAudio.pause(); send(document.getElementById("inp").value); };
 document.getElementById("injBtn").onclick = async () => {
   const f = document.getElementById("factInp").value; if(!f) return;
   await fetch("/inject", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({fact:f})});
