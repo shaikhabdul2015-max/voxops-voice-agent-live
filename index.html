@@ -32,44 +32,14 @@ const globalAudio = new Audio();
 function primeAudio(){}
 let curAudio = globalAudio, mediaRec = null, audioChunks = [], stopTimer = null;
 function getLang(){ const p = document.getElementById("langSel").value.split("|"); return {code:p[0], voice:p[1], name:p[2]}; }
-
-let activeAudio = null, bargeCtx = null, bargeStream = null, bargeTimer = null;
-function stopBargeMonitor() {
-  if (bargeTimer) { clearInterval(bargeTimer); bargeTimer = null; }
-  if (bargeStream) { bargeStream.getTracks().forEach(t => t.stop()); bargeStream = null; }
-  if (bargeCtx) { bargeCtx.close().catch(()=>{}); bargeCtx = null; }
+function playAudio(u){
+  if(curAudio) curAudio.pause();
+  curAudio = new Audio(u);
+  const st = document.getElementById("status");
+  curAudio.onplay = () => { st.innerText = "🔊 Speaking (" + getLang().name + ")..."; };
+  curAudio.onended = () => { st.innerText = "✅ Ready"; };
+  curAudio.play().catch(e => { st.innerText = "⚠️ Tap screen to hear audio"; });
 }
-async function startBargeMonitor() {
-  stopBargeMonitor();
-  try {
-    bargeStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    bargeCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const src = bargeCtx.createMediaStreamSource(bargeStream);
-    const analyser = bargeCtx.createAnalyser();
-    analyser.fftSize = 256;
-    src.connect(analyser);
-    const data = new Uint8Array(analyser.frequencyBinCount);
-    let loudFrames = 0;
-    bargeTimer = setInterval(() => {
-      if (!activeAudio || activeAudio.paused) { stopBargeMonitor(); return; }
-      analyser.getByteFrequencyData(data);
-      const avg = data.reduce((a, b) => a + b, 0) / data.length;
-      if (avg > 38) { loudFrames++; } else { loudFrames = 0; }
-      if (loudFrames >= 3) {
-        activeAudio.pause();
-        activeAudio.currentTime = 0;
-        activeAudio = null;
-        stopBargeMonitor();
-        const st = document.getElementById("status");
-        if (st) st.innerText = "🛑 Interrupted! Listening...";
-        const mic = document.getElementById("micBtn") || document.querySelector("button[style*=\"22c55e\"]");
-        if (mic) setTimeout(() => mic.click(), 150);
-      }
-    }, 80);
-  } catch (e) {}
-}
-let activeAudio=null,bargeCtx=null,bargeStream=null,bargeTimer=null;function stopBargeMonitor(){if(bargeTimer){clearInterval(bargeTimer);bargeTimer=null;}if(bargeStream){bargeStream.getTracks().forEach(t=>t.stop());bargeStream=null;}if(bargeCtx){bargeCtx.close().catch(()=>{});bargeCtx=null;}}async function startBargeMonitor(){stopBargeMonitor();try{bargeStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});bargeCtx=new(window.AudioContext||window.webkitAudioContext)();const src=bargeCtx.createMediaStreamSource(bargeStream);const an=bargeCtx.createAnalyser();an.fftSize=256;src.connect(an);const d=new Uint8Array(an.frequencyBinCount);let l=0;bargeTimer=setInterval(()=>{if(!activeAudio||activeAudio.paused){stopBargeMonitor();return;}an.getByteFrequencyData(d);const avg=d.reduce((x,y)=>x+y,0)/d.length;if(avg>38){l++;}else{l=0;}if(l>=3){activeAudio.pause();activeAudio.currentTime=0;activeAudio=null;stopBargeMonitor();const st=document.getElementById("status");if(st)st.innerText="🛑 Interrupted! Listening...";const mic=document.getElementById("micBtn")||document.querySelector("button[style*=\"22c55e\"]");if(mic)setTimeout(()=>mic.click(),150);}},80);}catch(err){}}function playAudio(u){if(activeAudio){activeAudio.pause();activeAudio=null;}stopBargeMonitor();activeAudio=new Audio(u);activeAudio.onplay=()=>startBargeMonitor();activeAudio.onended=()=>{activeAudio=null;stopBargeMonitor();};activeAudio.onerror=()=>{activeAudio=null;stopBargeMonitor();};activeAudio.play().catch(()=>{});}
-
 async function send(q){
   primeAudio();
   if(!q || !q.trim()) return;
